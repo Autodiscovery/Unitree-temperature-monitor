@@ -1,0 +1,21 @@
+[Unit]
+Description=Unitree H2 EDU 3D Web Status Monitor
+After=network-online.target
+Wants=network-online.target
+
+[Service]
+Type=simple
+User=unitree
+Group=unitree
+WorkingDirectory=/home/unitree/.gemini/antigravity/scratch/h2-status-monitor
+Environment=PORT=8084
+Environment=IFACE=eth0
+Environment=PYTHONUNBUFFERED=1
+ExecStart=/home/unitree/.gemini/antigravity/scratch/h2-status-monitor/start_h2_monitor.sh
+Restart=always
+RestartSec=5
+StandardOutput=journal
+StandardError=journal
+
+[Install]
+WantedBy=multi-user.target

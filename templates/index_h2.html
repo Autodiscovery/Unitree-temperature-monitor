@@ -1,0 +1,1659 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Unitree H2 EDU — 3D Status Monitor</title>
+    <script src="/assets/js/socket.io.min.js"></script>
+    <script src="/assets/js/three.min.js"></script>
+    <script src="/assets/js/STLLoader.js"></script>
+    <script src="/assets/js/OrbitControls.js"></script>
+    <style>
+        :root {
+            --bg-0: #0b0e17;
+            --bg-1: #121728;
+            --panel: rgba(15, 20, 36, 0.78);
+            --panel-border: rgba(148, 163, 184, 0.18);
+            --text: #f1f5f9;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-2: #818cf8;
+            --ok: #10b981;
+            --warn: #f59e0b;
+            --err: #ef4444;
+        }
+
+        * {
+            margin: 0;
+            padding: 0;
+            box-sizing: border-box;
+        }
+
+        body {
+            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
+            background: radial-gradient(circle at 50% 35%, #172038 0%, #0b0e17 75%);
+            color: var(--text);
+            overflow: hidden;
+            height: 100vh;
+            width: 100vw;
+            user-select: none;
+        }
+
+        .mono {
+            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
+        }
+
+        #canvas-container {
+            width: 100%;
+            height: 100vh;
+            position: relative;
+        }
+
+        /* Glass panel base */
+        .glass {
+            background: var(--panel);
+            backdrop-filter: blur(12px);
+            -webkit-backdrop-filter: blur(12px);
+            border: 1px solid var(--panel-border);
+            border-radius: 12px;
+            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.38);
+        }
+
+        /* Top Header */
+        .header {
+            position: absolute;
+            top: 14px;
+            left: 14px;
+            right: 14px;
+            z-index: 100;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 18px;
+            gap: 12px;
+            flex-wrap: wrap;
+        }
+
+        .brand {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+        }
+
+        .brand-title {
+            font-size: 1.15rem;
+            font-weight: 700;
+            letter-spacing: -0.01em;
+            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
+            -webkit-background-clip: text;
+            -webkit-text-fill-color: transparent;
+            background-clip: text;
+        }
+
+        .badge {
+            font-size: 0.72rem;
+            font-weight: 600;
+            padding: 3px 8px;
+            border-radius: 999px;
+            background: rgba(56, 189, 248, 0.14);
+            border: 1px solid rgba(56, 189, 248, 0.32);
+            color: #7dd3fc;
+            white-space: nowrap;
+        }
+
+        .header-pills {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .pill {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 11px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            background: rgba(30, 41, 59, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.2);
+            color: var(--text);
+        }
+
+        .pill.ok {
+            border-color: rgba(16, 185, 129, 0.45);
+            background: rgba(16, 185, 129, 0.14);
+            color: #6ee7b7;
+        }
+
+        .pill.warn {
+            border-color: rgba(245, 158, 11, 0.45);
+            background: rgba(245, 158, 11, 0.14);
+            color: #fcd34d;
+        }
+
+        .pill.err {
+            border-color: rgba(239, 68, 68, 0.5);
+            background: rgba(239, 68, 68, 0.16);
+            color: #fca5a5;
+        }
+
+        .dot {
+            width: 8px;
+            height: 8px;
+            border-radius: 50%;
+            background: var(--err);
+            flex-shrink: 0;
+        }
+
+        .dot.ok {
+            background: var(--ok);
+            box-shadow: 0 0 8px rgba(16, 185, 129, 0.8);
+            animation: pulse 2s infinite;
+        }
+
+        .dot.warn {
+            background: var(--warn);
+        }
+
+        @keyframes pulse {
+            0%, 100% { opacity: 1; }
+            50% { opacity: 0.45; }
+        }
+
+        /* Sidebars */
+        .left-col {
+            position: absolute;
+            top: 72px;
+            left: 14px;
+            bottom: 86px;
+            width: 288px;
+            z-index: 90;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow-y: auto;
+            padding-right: 2px;
+        }
+
+        .right-col {
+            position: absolute;
+            top: 72px;
+            right: 14px;
+            bottom: 14px;
+            width: 310px;
+            z-index: 90;
+            display: flex;
+            flex-direction: column;
+            gap: 10px;
+            overflow: hidden;
+        }
+
+        .left-col::-webkit-scrollbar,
+        .motor-list::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .left-col::-webkit-scrollbar-thumb,
+        .motor-list::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 3px;
+        }
+
+        .card {
+            padding: 12px 14px;
+        }
+
+        .card-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            margin-bottom: 9px;
+        }
+
+        .card-title {
+            font-size: 0.78rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #cbd5e1;
+        }
+
+        .card-sub {
+            font-size: 0.72rem;
+            color: var(--muted);
+        }
+
+        .kv-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 4px 0;
+            font-size: 0.81rem;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.09);
+        }
+
+        .kv-row:last-child {
+            border-bottom: none;
+        }
+
+        .kv-label {
+            color: var(--muted);
+        }
+
+        .kv-val {
+            font-weight: 600;
+            color: var(--text);
+        }
+
+        /* Progress Bar */
+        .bar-track {
+            width: 100%;
+            height: 7px;
+            background: rgba(148, 163, 184, 0.16);
+            border-radius: 999px;
+            overflow: hidden;
+            margin: 6px 0 8px;
+        }
+
+        .bar-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #10b981, #38bdf8);
+            border-radius: 999px;
+            transition: width 0.4s ease;
+        }
+
+        .bar-fill.warn {
+            background: linear-gradient(90deg, #f59e0b, #fbbf24);
+        }
+
+        .bar-fill.err {
+            background: linear-gradient(90deg, #ef4444, #f97316);
+        }
+
+        /* Mini stat grid */
+        .stat-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .stat-box {
+            background: rgba(30, 41, 59, 0.55);
+            border: 1px solid rgba(148, 163, 184, 0.12);
+            border-radius: 8px;
+            padding: 6px 7px;
+            text-align: center;
+        }
+
+        .stat-box .lbl {
+            font-size: 0.68rem;
+            color: var(--muted);
+            display: block;
+        }
+
+        .stat-box .val {
+            font-size: 0.92rem;
+            font-weight: 700;
+            margin-top: 2px;
+            display: block;
+        }
+
+        .temp-chip-row {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+            margin-top: 5px;
+        }
+
+        .chip {
+            font-size: 0.72rem;
+            padding: 2px 7px;
+            border-radius: 6px;
+            background: rgba(30, 41, 59, 0.7);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+        }
+
+        .c-ok { color: #34d399; }
+        .c-warn { color: #fbbf24; }
+        .c-err { color: #f87171; }
+        .c-info { color: #7dd3fc; }
+
+        /* Controls */
+        .btn-grid {
+            display: grid;
+            grid-template-columns: 1fr 1fr;
+            gap: 6px;
+            margin-bottom: 8px;
+        }
+
+        .btn-grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 5px;
+        }
+
+        .ctrl-btn {
+            padding: 6px 8px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            border-radius: 7px;
+            background: rgba(51, 65, 85, 0.55);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            color: #e2e8f0;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            white-space: nowrap;
+        }
+
+        .ctrl-btn:hover {
+            background: rgba(56, 189, 248, 0.22);
+            border-color: rgba(56, 189, 248, 0.45);
+        }
+
+        .ctrl-btn.active {
+            background: rgba(56, 189, 248, 0.28);
+            border-color: rgba(56, 189, 248, 0.72);
+            color: #ffffff;
+        }
+
+        .select-row {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            margin-bottom: 8px;
+            font-size: 0.78rem;
+            color: var(--muted);
+        }
+
+        select {
+            background: rgba(15, 23, 42, 0.85);
+            color: var(--text);
+            border: 1px solid rgba(148, 163, 184, 0.28);
+            border-radius: 6px;
+            padding: 4px 8px;
+            font-size: 0.76rem;
+            outline: none;
+            cursor: pointer;
+        }
+
+        /* Selected Motor Inspector */
+        .inspector-card {
+            display: none;
+        }
+
+        .inspector-card.visible {
+            display: block;
+        }
+
+        .close-btn {
+            background: rgba(239, 68, 68, 0.22);
+            border: 1px solid rgba(239, 68, 68, 0.45);
+            color: #fecaca;
+            width: 22px;
+            height: 22px;
+            border-radius: 50%;
+            font-size: 14px;
+            line-height: 1;
+            cursor: pointer;
+            display: inline-flex;
+            align-items: center;
+            justify-content: center;
+        }
+
+        .close-btn:hover {
+            background: rgba(239, 68, 68, 0.45);
+        }
+
+        /* 31-Motor List */
+        .motors-card {
+            display: flex;
+            flex-direction: column;
+            min-height: 0;
+            flex: 1;
+        }
+
+        .group-tabs {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 4px;
+            margin-bottom: 8px;
+        }
+
+        .gtab {
+            padding: 3px 7px;
+            font-size: 0.7rem;
+            font-weight: 600;
+            border-radius: 6px;
+            background: rgba(30, 41, 59, 0.65);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            color: var(--muted);
+            cursor: pointer;
+        }
+
+        .gtab.active {
+            background: rgba(56, 189, 248, 0.24);
+            border-color: rgba(56, 189, 248, 0.6);
+            color: #fff;
+        }
+
+        .motor-list {
+            overflow-y: auto;
+            flex: 1;
+            min-height: 100px;
+            display: flex;
+            flex-direction: column;
+            gap: 4px;
+            padding-right: 3px;
+        }
+
+        .motor-row {
+            display: grid;
+            grid-template-columns: 26px 1fr 48px 52px;
+            align-items: center;
+            gap: 6px;
+            padding: 5px 8px;
+            border-radius: 7px;
+            background: rgba(30, 41, 59, 0.45);
+            border: 1px solid transparent;
+            cursor: pointer;
+            font-size: 0.76rem;
+            transition: background 0.15s ease, border-color 0.15s ease;
+        }
+
+        .motor-row:hover {
+            background: rgba(56, 189, 248, 0.14);
+            border-color: rgba(56, 189, 248, 0.35);
+        }
+
+        .motor-row.selected {
+            background: rgba(56, 189, 248, 0.24);
+            border-color: rgba(56, 189, 248, 0.75);
+        }
+
+        .motor-row.fault {
+            border-left: 3px solid var(--warn);
+        }
+
+        .m-id {
+            color: var(--muted);
+            font-size: 0.7rem;
+        }
+
+        .m-name {
+            white-space: nowrap;
+            overflow: hidden;
+            text-overflow: ellipsis;
+            font-weight: 500;
+        }
+
+        .m-temp {
+            text-align: right;
+            font-weight: 700;
+        }
+
+        .m-ang {
+            text-align: right;
+            color: var(--muted);
+            font-size: 0.72rem;
+        }
+
+        /* Bottom-left Legend */
+        .legend {
+            position: absolute;
+            bottom: 14px;
+            left: 14px;
+            z-index: 90;
+            width: 288px;
+            padding: 10px 14px;
+        }
+
+        .gradient-bar {
+            width: 100%;
+            height: 12px;
+            background: linear-gradient(to right,
+                    #3b82f6 0%,
+                    #06b6d4 20%,
+                    #10b981 40%,
+                    #fbbf24 60%,
+                    #f97316 80%,
+                    #ef4444 100%);
+            border-radius: 999px;
+            margin: 6px 0 5px;
+        }
+
+        .gradient-labels {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.72rem;
+            color: var(--muted);
+        }
+
+        /* Loading Screen */
+        .loading-screen {
+            position: absolute;
+            inset: 0;
+            background: radial-gradient(circle at 50% 40%, #172038 0%, #0b0e17 80%);
+            display: flex;
+            flex-direction: column;
+            justify-content: center;
+            align-items: center;
+            z-index: 1000;
+            transition: opacity 0.4s ease;
+        }
+
+        .loading-screen.hidden {
+            opacity: 0;
+            pointer-events: none;
+        }
+
+        .loader {
+            width: 52px;
+            height: 52px;
+            border: 3px solid rgba(56, 189, 248, 0.25);
+            border-top-color: #38bdf8;
+            border-radius: 50%;
+            animation: spin 0.9s linear infinite;
+        }
+
+        @keyframes spin {
+            to { transform: rotate(360deg); }
+        }
+
+        .loading-text {
+            margin-top: 16px;
+            font-size: 1.05rem;
+            font-weight: 600;
+        }
+
+        .loading-progress {
+            margin-top: 6px;
+            font-size: 0.85rem;
+            color: var(--muted);
+        }
+
+        @media (max-width: 980px) {
+            .left-col, .legend { width: 230px; }
+            .right-col { width: 250px; }
+        }
+    </style>
+</head>
+
+<body>
+    <!-- Loading Screen -->
+    <div class="loading-screen" id="loadingScreen">
+        <div class="loader"></div>
+        <div class="loading-text">Loading Unitree H2 EDU 3D Model</div>
+        <div class="loading-progress mono" id="loadingProgress">Fetching H2.urdf...</div>
+    </div>
+
+    <!-- 3D Viewport -->
+    <div id="canvas-container"></div>
+
+    <!-- Top Header -->
+    <div class="header glass">
+        <div class="brand">
+            <span class="brand-title">Unitree H2 EDU Status Monitor</span>
+            <span class="badge mono">31 DoF · URDF</span>
+            <span class="badge mono" id="ifaceBadge">eth0</span>
+        </div>
+        <div class="header-pills">
+            <div class="pill" id="ddsPill">
+                <span class="dot" id="ddsDot"></span>
+                <span id="ddsText">Connecting...</span>
+            </div>
+            <div class="pill" id="modePill">
+                <span>Mode:</span>
+                <span class="mono" id="modeText">--</span>
+            </div>
+            <div class="pill" id="batPill">
+                <span>BAT</span>
+                <span class="mono" id="batHeaderText">--%</span>
+            </div>
+            <div class="pill" id="faultPill">
+                <span id="faultHeaderText">Motors: --</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Left Telemetry Column -->
+    <div class="left-col">
+        <!-- Battery / BMS -->
+        <div class="card glass">
+            <div class="card-header">
+                <span class="card-title">Battery / BMS</span>
+                <span class="card-sub mono" id="bmsCellInfo">--S</span>
+            </div>
+            <div style="display:flex;justify-content:space-between;align-items:baseline;">
+                <span class="mono" style="font-size:1.35rem;font-weight:700;" id="bmsSoc">--%</span>
+                <span class="mono c-info" style="font-size:0.88rem;" id="bmsPackV">-- V</span>
+            </div>
+            <div class="bar-track"><div class="bar-fill" id="bmsSocBar"></div></div>
+            <div class="kv-row">
+                <span class="kv-label">Current / Power</span>
+                <span class="kv-val mono" id="bmsCurrentPower">-- A · -- W</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">Cell Range (Δ)</span>
+                <span class="kv-val mono" id="bmsCellRange">-- mV</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">SOH / Cycles</span>
+                <span class="kv-val mono" id="bmsSohCycle">--% · --</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">BMS Temps</span>
+                <span class="kv-val mono" id="bmsTemps">--</span>
+            </div>
+        </div>
+
+        <!-- Thermal Summary -->
+        <div class="card glass">
+            <div class="card-header">
+                <span class="card-title">Thermal Overview</span>
+                <span class="card-sub mono" id="lastUpdate">--:--:--</span>
+            </div>
+            <div class="stat-grid">
+                <div class="stat-box">
+                    <span class="lbl">MIN</span>
+                    <span class="val mono c-info" id="minTemp">--°C</span>
+                </div>
+                <div class="stat-box">
+                    <span class="lbl">AVG</span>
+                    <span class="val mono" id="avgTemp">--°C</span>
+                </div>
+                <div class="stat-box">
+                    <span class="lbl">MAX</span>
+                    <span class="val mono" id="maxTemp">--°C</span>
+                </div>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">Hottest Motor</span>
+                <span class="kv-val" id="hottestMotor" style="font-size:0.78rem;">--</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">Mainboard</span>
+                <span class="kv-val mono" id="mbTemps">--</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">IMU (Pelvis / Torso)</span>
+                <span class="kv-val mono" id="imuTemps">-- / --</span>
+            </div>
+        </div>
+
+        <!-- Dual IMU Orientation -->
+        <div class="card glass">
+            <div class="card-header">
+                <span class="card-title">IMU Orientation (R / P / Y)</span>
+                <span class="card-sub mono">deg</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">Pelvis IMU</span>
+                <span class="kv-val mono" id="pelvisRpy">--</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">Torso IMU</span>
+                <span class="kv-val mono" id="torsoRpy">--</span>
+            </div>
+        </div>
+
+        <!-- PC2 Compute Host -->
+        <div class="card glass">
+            <div class="card-header">
+                <span class="card-title">PC2 Host</span>
+                <span class="card-sub mono" id="pc2Host">unitree-H2-pc2</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">CPU / Temp</span>
+                <span class="kv-val mono" id="pc2Cpu">--% · --°C</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">Memory</span>
+                <span class="kv-val mono" id="pc2Mem">--</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">Disk (/)</span>
+                <span class="kv-val mono" id="pc2Disk">--</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">Network</span>
+                <span class="kv-val mono" id="pc2Ips" style="font-size:0.73rem;">--</span>
+            </div>
+            <div class="kv-row">
+                <span class="kv-label">Uptime</span>
+                <span class="kv-val mono" id="pc2Uptime">--</span>
+            </div>
+        </div>
+    </div>
+
+    <!-- Bottom-Left Temperature / Color Legend -->
+    <div class="legend glass">
+        <div style="display:flex;justify-content:space-between;align-items:center;">
+            <span class="card-title" id="legendTitle">Temperature Scale</span>
+            <span class="card-sub mono" id="legendSub">Avg Motor °C</span>
+        </div>
+        <div class="gradient-bar" id="legendBar"></div>
+        <div class="gradient-labels mono" id="legendLabels">
+            <span>20°C</span>
+            <span>45°C</span>
+            <span>70°C</span>
+            <span>100°C</span>
+        </div>
+    </div>
+
+    <!-- Right Controls + Motor Inspector + 31-Motor List -->
+    <div class="right-col">
+        <div class="card glass">
+            <div class="card-header">
+                <span class="card-title">3D View Controls</span>
+                <span class="card-sub">Drag · Scroll · Click</span>
+            </div>
+            <div class="btn-grid">
+                <button class="ctrl-btn active" id="showPositionsBtn">Live Pose: ON</button>
+                <button class="ctrl-btn" id="autoRotateBtn">Auto Rotate: OFF</button>
+                <button class="ctrl-btn" id="wireframeBtn">Wireframe: OFF</button>
+                <button class="ctrl-btn" id="pelvisTiltBtn">Pelvis Tilt: OFF</button>
+            </div>
+            <div class="select-row">
+                <span>Color Overlay</span>
+                <select id="colorModeSelect">
+                    <option value="avg">Thermal (Avg)</option>
+                    <option value="winding">Thermal (Winding)</option>
+                    <option value="surface">Thermal (Surface)</option>
+                    <option value="fault">Motor Status / Flags</option>
+                </select>
+            </div>
+            <div class="btn-grid-4">
+                <button class="ctrl-btn" id="camFrontBtn">Front</button>
+                <button class="ctrl-btn" id="camSideBtn">Side</button>
+                <button class="ctrl-btn" id="camBackBtn">Back</button>
+                <button class="ctrl-btn" id="resetViewBtn">Reset</button>
+            </div>
+        </div>
+
+        <!-- Selected Motor Details -->
+        <div class="card glass inspector-card" id="motorInfoPanel">
+            <div class="card-header">
+                <span class="card-title" id="motorInfoTitle" style="color:#7dd3fc;">Motor</span>
+                <button class="close-btn" id="closePanelBtn" title="Close">×</button>
+            </div>
+            <div id="motorInfoContent"></div>
+        </div>
+
+        <!-- All 31 Motors List -->
+        <div class="card glass motors-card">
+            <div class="card-header">
+                <span class="card-title">Joint Motors</span>
+                <span class="card-sub mono" id="motorCountLabel">0 / 31</span>
+            </div>
+            <div class="group-tabs" id="groupTabs">
+                <button class="gtab active" data-group="all">All</button>
+                <button class="gtab" data-group="left_leg">L Leg</button>
+                <button class="gtab" data-group="right_leg">R Leg</button>
+                <button class="gtab" data-group="waist">Waist</button>
+                <button class="gtab" data-group="left_arm">L Arm</button>
+                <button class="gtab" data-group="right_arm">R Arm</button>
+                <button class="gtab" data-group="head">Head</button>
+                <button class="gtab" data-group="faults">Flags</button>
+            </div>
+            <div class="motor-list" id="motorList"></div>
+        </div>
+    </div>
+
+    <script>
+        // --- Three.js Scene & URDF State ---
+        let scene, camera, renderer, controls;
+        let robotRoot, robotTiltGroup;
+        let linkMeshes = {};
+        let linkObjects = {};
+        let jointData = {};
+        let motorToJoint = {};
+        let motorMapping = { motor_names: {}, motor_to_mesh: {}, motor_groups: [] };
+
+        let latestPayload = null;
+        let motorMapById = {};
+        let selectedMotorId = null;
+        let selectedMesh = null;
+        let hoveredMesh = null;
+
+        let autoRotate = false;
+        let wireframeMode = false;
+        let showPositions = true;
+        let followPelvisTilt = false;
+        let colorMode = 'avg'; // avg | winding | surface | fault
+        let activeGroupFilter = 'all';
+
+        const TEMP_MIN = 20;
+        const TEMP_MAX = 100;
+        const H2_STAND_Y = 1.04;
+
+        const socket = io({ transports: ['websocket', 'polling'] });
+
+        // --- Color Mapping ---
+        function getTemperatureColor(temp) {
+            const norm = Math.max(0, Math.min(1, (temp - TEMP_MIN) / (TEMP_MAX - TEMP_MIN)));
+            let r, g, b;
+            if (norm < 0.2) {
+                const t = norm / 0.2;
+                r = 59 + (6 - 59) * t;
+                g = 130 + (182 - 130) * t;
+                b = 246 + (212 - 246) * t;
+            } else if (norm < 0.4) {
+                const t = (norm - 0.2) / 0.2;
+                r = 6 + (16 - 6) * t;
+                g = 182 + (185 - 182) * t;
+                b = 212 + (129 - 212) * t;
+            } else if (norm < 0.6) {
+                const t = (norm - 0.4) / 0.2;
+                r = 16 + (251 - 16) * t;
+                g = 185 + (191 - 185) * t;
+                b = 129 + (36 - 129) * t;
+            } else if (norm < 0.8) {
+                const t = (norm - 0.6) / 0.2;
+                r = 251 + (249 - 251) * t;
+                g = 191 + (115 - 191) * t;
+                b = 36 + (22 - 36) * t;
+            } else {
+                const t = (norm - 0.8) / 0.2;
+                r = 249 + (239 - 249) * t;
+                g = 115 + (68 - 115) * t;
+                b = 22 + (68 - 22) * t;
+            }
+            return new THREE.Color(r / 255, g / 255, b / 255);
+        }
+
+        function getMotorTempValue(motor) {
+            if (!motor) return 25;
+            if (colorMode === 'winding') return motor.winding ?? motor.temp2 ?? motor.avg ?? 25;
+            if (colorMode === 'surface') return motor.surface ?? motor.temp1 ?? motor.avg ?? 25;
+            return motor.avg ?? 25;
+        }
+
+        function getMotorVisualColor(motor) {
+            if (!motor) return new THREE.Color(0x64748b);
+            if (colorMode === 'fault') {
+                if (motor.motorstate && motor.motorstate !== 0) {
+                    return new THREE.Color(0xf59e0b);
+                }
+                return new THREE.Color(0x10b981);
+            }
+            return getTemperatureColor(getMotorTempValue(motor));
+        }
+
+        function tempCssClass(val) {
+            if (val >= 65) return 'c-err';
+            if (val >= 45) return 'c-warn';
+            return 'c-ok';
+        }
+
+        function applyMeshMaterial(mesh, state) {
+            if (!mesh || !mesh.userData.motorData) return;
+            const motor = mesh.userData.motorData;
+            const baseColor = getMotorVisualColor(motor);
+            const tempVal = getMotorTempValue(motor);
+            const baseEmissive = colorMode === 'fault'
+                ? (motor.motorstate ? 0.45 : 0.18)
+                : (0.16 + Math.max(0, Math.min(1, (tempVal - TEMP_MIN) / (TEMP_MAX - TEMP_MIN))) * 0.34);
+
+            if (state === 'selected') {
+                const bright = baseColor.clone().lerp(new THREE.Color(1, 1, 1), 0.45);
+                mesh.material.color.copy(bright);
+                mesh.material.emissive.copy(bright);
+                mesh.material.emissiveIntensity = 0.65;
+            } else if (state === 'hover') {
+                mesh.material.color.copy(baseColor);
+                mesh.material.emissive.copy(baseColor);
+                mesh.material.emissiveIntensity = 0.52;
+            } else {
+                mesh.material.color.copy(baseColor);
+                mesh.material.emissive.copy(baseColor);
+                mesh.material.emissiveIntensity = baseEmissive;
+            }
+        }
+
+        // --- URDF Parser (supports visual origins + all link types) ---
+        function parseVec3(str, fallback) {
+            if (!str) return fallback;
+            const parts = str.trim().split(/\s+/).map(parseFloat);
+            return parts.length === 3 && parts.every(n => !Number.isNaN(n)) ? parts : fallback;
+        }
+
+        function parseURDF(urdfText) {
+            const parser = new DOMParser();
+            const xmlDoc = parser.parseFromString(urdfText, 'text/xml');
+            const links = {};
+            const joints = {};
+
+            const linkEls = xmlDoc.getElementsByTagName('link');
+            for (let i = 0; i < linkEls.length; i++) {
+                const el = linkEls[i];
+                const name = el.getAttribute('name');
+                const entry = { name, visual: null, visualXyz: [0, 0, 0], visualRpy: [0, 0, 0] };
+                const visual = el.getElementsByTagName('visual')[0];
+                if (visual) {
+                    const vOrig = visual.getElementsByTagName('origin')[0];
+                    if (vOrig) {
+                        entry.visualXyz = parseVec3(vOrig.getAttribute('xyz'), [0, 0, 0]);
+                        entry.visualRpy = parseVec3(vOrig.getAttribute('rpy'), [0, 0, 0]);
+                    }
+                    const geom = visual.getElementsByTagName('geometry')[0];
+                    if (geom) {
+                        const mesh = geom.getElementsByTagName('mesh')[0];
+                        if (mesh) entry.visual = mesh.getAttribute('filename');
+                    }
+                }
+                links[name] = entry;
+            }
+
+            const jointEls = xmlDoc.getElementsByTagName('joint');
+            for (let i = 0; i < jointEls.length; i++) {
+                const el = jointEls[i];
+                const name = el.getAttribute('name');
+                const type = el.getAttribute('type');
+                const parent = el.getElementsByTagName('parent')[0].getAttribute('link');
+                const child = el.getElementsByTagName('child')[0].getAttribute('link');
+                const orig = el.getElementsByTagName('origin')[0];
+                const xyz = orig ? parseVec3(orig.getAttribute('xyz'), [0, 0, 0]) : [0, 0, 0];
+                const rpy = orig ? parseVec3(orig.getAttribute('rpy'), [0, 0, 0]) : [0, 0, 0];
+                const axisEl = el.getElementsByTagName('axis')[0];
+                const axis = axisEl ? parseVec3(axisEl.getAttribute('xyz'), [0, 0, 1]) : [0, 0, 1];
+                const limEl = el.getElementsByTagName('limit')[0];
+                const limit = limEl ? {
+                    lower: parseFloat(limEl.getAttribute('lower')),
+                    upper: parseFloat(limEl.getAttribute('upper')),
+                    effort: parseFloat(limEl.getAttribute('effort')),
+                } : null;
+
+                joints[name] = { name, type, parent, child, xyz, rpy, axis, limit };
+            }
+
+            return { links, joints };
+        }
+
+        // --- Three.js Scene ---
+        function initScene() {
+            scene = new THREE.Scene();
+            scene.background = new THREE.Color(0x0b0e17);
+            scene.fog = new THREE.Fog(0x0b0e17, 9, 28);
+
+            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 100);
+            camera.position.set(0, 1.32, 3.25);
+
+            renderer = new THREE.WebGLRenderer({ antialias: true });
+            renderer.setSize(window.innerWidth, window.innerHeight);
+            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
+            renderer.shadowMap.enabled = true;
+            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
+            document.getElementById('canvas-container').appendChild(renderer.domElement);
+
+            controls = new THREE.OrbitControls(camera, renderer.domElement);
+            controls.enableDamping = true;
+            controls.dampingFactor = 0.06;
+            controls.autoRotate = autoRotate;
+            controls.autoRotateSpeed = 1.0;
+            controls.target.set(0, 0.94, 0);
+            controls.minDistance = 0.9;
+            controls.maxDistance = 8.0;
+            controls.update();
+
+            scene.add(new THREE.AmbientLight(0xdbeafe, 0.55));
+
+            const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
+            keyLight.position.set(4, 9, 5);
+            keyLight.castShadow = true;
+            keyLight.shadow.mapSize.width = 1024;
+            keyLight.shadow.mapSize.height = 1024;
+            scene.add(keyLight);
+
+            const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.42);
+            rimLight.position.set(-5, 4, -5);
+            scene.add(rimLight);
+
+            const fillLight = new THREE.DirectionalLight(0x818cf8, 0.25);
+            fillLight.position.set(0, 2, -6);
+            scene.add(fillLight);
+
+            const grid = new THREE.GridHelper(8, 16, 0x38bdf8, 0x1e293b);
+            grid.position.y = 0;
+            scene.add(grid);
+
+            const floorGeo = new THREE.CircleGeometry(3.8, 48);
+            const floorMat = new THREE.MeshPhongMaterial({
+                color: 0x0f172a,
+                transparent: true,
+                opacity: 0.55,
+                depthWrite: false
+            });
+            const floor = new THREE.Mesh(floorGeo, floorMat);
+            floor.rotation.x = -Math.PI / 2;
+            floor.position.y = -0.002;
+            floor.receiveShadow = true;
+            scene.add(floor);
+
+            robotRoot = new THREE.Group();
+            robotRoot.name = 'robot_root';
+            robotRoot.position.y = H2_STAND_Y;
+            scene.add(robotRoot);
+
+            robotTiltGroup = new THREE.Group();
+            robotTiltGroup.name = 'robot_tilt_group';
+            // Map URDF (+X front, +Y left, +Z up) -> Three.js (+Z front, +X right, +Y up)
+            robotTiltGroup.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
+            robotRoot.add(robotTiltGroup);
+
+            window.addEventListener('resize', () => {
+                camera.aspect = window.innerWidth / window.innerHeight;
+                camera.updateProjectionMatrix();
+                renderer.setSize(window.innerWidth, window.innerHeight);
+            });
+        }
+
+        async function loadRobotModel() {
+            const prog = document.getElementById('loadingProgress');
+            prog.textContent = 'Fetching H2.urdf...';
+
+            const [urdfText, mapping] = await Promise.all([
+                fetch('/api/urdf').then(r => r.text()),
+                fetch('/api/motor_mapping').then(r => r.json())
+            ]);
+            motorMapping = mapping;
+            const { links, joints } = parseURDF(urdfText);
+
+            // Create groups for EVERY link (even non-visual links)
+            for (const linkName in links) {
+                const grp = new THREE.Group();
+                grp.name = linkName;
+                linkObjects[linkName] = grp;
+            }
+
+            // Load STL visual meshes in parallel batches
+            const loader = new THREE.STLLoader();
+            const visualNames = Object.keys(links).filter(n => links[n].visual);
+            let loaded = 0;
+
+            await Promise.all(visualNames.map(async linkName => {
+                const link = links[linkName];
+                const meshPath = link.visual.replace(/^meshes\//, '/assets/h2/meshes/');
+                try {
+                    const geometry = await new Promise((resolve, reject) => {
+                        loader.load(meshPath, resolve, undefined, reject);
+                    });
+                    geometry.computeVertexNormals();
+
+                    const isStructural = !Object.values(motorMapping.motor_to_mesh || {}).includes(linkName);
+                    const material = new THREE.MeshPhongMaterial({
+                        color: isStructural ? 0x475569 : 0x64748b,
+                        specular: 0x222233,
+                        shininess: 35,
+                        emissive: 0x000000,
+                        emissiveIntensity: 0.2
+                    });
+
+                    const mesh = new THREE.Mesh(geometry, material);
+                    mesh.castShadow = true;
+                    mesh.receiveShadow = true;
+                    mesh.name = linkName;
+
+                    // Apply URDF <visual><origin> offset (crucial for H2 wrists!)
+                    mesh.position.set(link.visualXyz[0], link.visualXyz[1], link.visualXyz[2]);
+                    mesh.rotation.set(link.visualRpy[0], link.visualRpy[1], link.visualRpy[2], 'ZYX');
+
+                    linkObjects[linkName].add(mesh);
+                    linkMeshes[linkName] = mesh;
+                } catch (err) {
+                    console.warn(`Failed to load STL for ${linkName}:`, err);
+                } finally {
+                    loaded++;
+                    prog.textContent = `Loading meshes... ${Math.round((loaded / visualNames.length) * 100)}% (${loaded}/${visualNames.length})`;
+                }
+            }));
+
+            // Attach pelvis root
+            if (linkObjects['pelvis']) {
+                robotTiltGroup.add(linkObjects['pelvis']);
+            }
+
+            // Assemble kinematic tree with URDF ZYX Euler convention
+            for (const jointName in joints) {
+                const joint = joints[jointName];
+                const parentObj = linkObjects[joint.parent];
+                const childObj = linkObjects[joint.child];
+                if (!parentObj || !childObj) continue;
+
+                const pivot = new THREE.Group();
+                pivot.name = `${jointName}_pivot`;
+                pivot.position.set(joint.xyz[0], joint.xyz[1], joint.xyz[2]);
+
+                const origEuler = new THREE.Euler(joint.rpy[0], joint.rpy[1], joint.rpy[2], 'ZYX');
+                const origQuat = new THREE.Quaternion().setFromEuler(origEuler);
+                pivot.quaternion.copy(origQuat);
+
+                pivot.userData.originalQuaternion = origQuat.clone();
+                pivot.userData.axis = new THREE.Vector3(joint.axis[0], joint.axis[1], joint.axis[2]).normalize();
+                pivot.userData.jointType = joint.type;
+                pivot.userData.childLink = joint.child;
+
+                jointData[jointName] = {
+                    pivot,
+                    axis: pivot.userData.axis,
+                    type: joint.type,
+                    childLink: joint.child,
+                    limit: joint.limit
+                };
+
+                parentObj.add(pivot);
+                childObj.position.set(0, 0, 0);
+                childObj.rotation.set(0, 0, 0);
+                pivot.add(childObj);
+            }
+
+            // Map motor_id -> URDF joint name
+            const motorToMesh = motorMapping.motor_to_mesh || {};
+            for (const motorId in motorToMesh) {
+                const linkName = motorToMesh[motorId];
+                for (const jointName in jointData) {
+                    if (jointData[jointName].childLink === linkName) {
+                        motorToJoint[motorId] = jointName;
+                        break;
+                    }
+                }
+            }
+
+            document.getElementById('loadingScreen').classList.add('hidden');
+        }
+
+        // --- Joint Pose Updates ---
+        const _tmpQuat = new THREE.Quaternion();
+        function updateMotorPositions(positions) {
+            if (!positions || !positions.length || !showPositions) return;
+
+            for (let i = 0; i < positions.length; i++) {
+                const p = positions[i];
+                const jointName = motorToJoint[p.motor_id];
+                const joint = jointName ? jointData[jointName] : null;
+                if (!joint) continue;
+                if (joint.type === 'revolute' || joint.type === 'continuous') {
+                    _tmpQuat.setFromAxisAngle(joint.axis, p.position);
+                    joint.pivot.quaternion.copy(joint.pivot.userData.originalQuaternion).multiply(_tmpQuat);
+                }
+            }
+        }
+
+        function resetAllJointPositions() {
+            for (const jointName in jointData) {
+                const pivot = jointData[jointName].pivot;
+                if (pivot && pivot.userData.originalQuaternion) {
+                    pivot.quaternion.copy(pivot.userData.originalQuaternion);
+                }
+            }
+        }
+
+        function updatePelvisTilt(pelvisImu) {
+            if (!robotRoot) return;
+            if (!followPelvisTilt || !pelvisImu || !pelvisImu.rpy) {
+                robotRoot.rotation.set(0, 0, 0);
+                return;
+            }
+            const [roll, pitch] = pelvisImu.rpy;
+            // URDF roll (about +X front -> Three +Z), URDF pitch (about +Y left -> Three +X)
+            robotRoot.rotation.set(pitch, 0, roll);
+        }
+
+        // --- Telemetry UI Updates ---
+        function formatUptime(sec) {
+            if (sec == null) return '--';
+            const d = Math.floor(sec / 86400);
+            const h = Math.floor((sec % 86400) / 3600);
+            const m = Math.floor((sec % 3600) / 60);
+            return d > 0 ? `${d}d ${h}h ${m}m` : `${h}h ${m}m`;
+        }
+
+        function refreshAllMeshColors() {
+            Object.values(linkMeshes).forEach(mesh => {
+                if (!mesh.userData.motorData) return;
+                if (mesh === selectedMesh) applyMeshMaterial(mesh, 'selected');
+                else if (mesh === hoveredMesh) applyMeshMaterial(mesh, 'hover');
+                else applyMeshMaterial(mesh, 'normal');
+            });
+        }
+
+        function renderMotorList() {
+            const container = document.getElementById('motorList');
+            const motors = (latestPayload && latestPayload.temperatures) ? latestPayload.temperatures : [];
+            if (!motors.length) return;
+
+            let allowedIds = null;
+            if (activeGroupFilter !== 'all' && activeGroupFilter !== 'faults') {
+                const grp = (motorMapping.motor_groups || []).find(g => g.id === activeGroupFilter);
+                if (grp) allowedIds = new Set(grp.motors);
+            }
+
+            const filtered = motors.filter(m => {
+                if (activeGroupFilter === 'faults') return m.motorstate && m.motorstate !== 0;
+                if (allowedIds) return allowedIds.has(m.motor_id);
+                return true;
+            });
+
+            document.getElementById('motorCountLabel').textContent = `${filtered.length} / ${motors.length}`;
+
+            if (!filtered.length) {
+                container.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:0.78rem;padding:16px 0;">No motors in this filter</div>`;
+                return;
+            }
+
+            let html = '';
+            for (const m of filtered) {
+                const tVal = getMotorTempValue(m);
+                const tCls = tempCssClass(tVal);
+                const deg = m.position !== undefined ? (m.position * 180 / Math.PI).toFixed(1) + '°' : '--';
+                const isSel = selectedMotorId === m.motor_id ? ' selected' : '';
+                const isFault = m.motorstate && m.motorstate !== 0 ? ' fault' : '';
+                html += `
+                    <div class="motor-row${isSel}${isFault}" data-motor-id="${m.motor_id}">
+                        <span class="m-id mono">#${String(m.motor_id).padStart(2, '0')}</span>
+                        <span class="m-name" title="${m.motor_name}">${m.motor_name}</span>
+                        <span class="m-temp mono ${tCls}">${Number(tVal).toFixed(0)}°C</span>
+                        <span class="m-ang mono">${deg}</span>
+                    </div>`;
+            }
+            container.innerHTML = html;
+        }
+
+        function renderSelectedMotorInspector() {
+            if (selectedMotorId === null) return;
+            const motor = motorMapById[selectedMotorId];
+            if (!motor) return;
+
+            const panel = document.getElementById('motorInfoPanel');
+            document.getElementById('motorInfoTitle').textContent = `#${motor.motor_id} ${motor.motor_name}`;
+
+            const posDeg = motor.position !== undefined ? (motor.position * 180 / Math.PI).toFixed(1) : '--';
+            const posRad = motor.position !== undefined ? motor.position.toFixed(3) : '--';
+            const velDeg = motor.velocity !== undefined ? (motor.velocity * 180 / Math.PI).toFixed(1) : '--';
+            const torque = motor.torque !== undefined ? motor.torque.toFixed(2) : '--';
+            const vol = motor.voltage !== undefined ? motor.voltage.toFixed(1) + ' V' : '--';
+            const faultTxt = motor.motorstate ? `FLAG (${motor.motorstate_hex})` : 'Nominal (0x0)';
+            const faultCls = motor.motorstate ? 'c-warn' : 'c-ok';
+
+            document.getElementById('motorInfoContent').innerHTML = `
+                <div class="kv-row">
+                    <span class="kv-label">Angle</span>
+                    <span class="kv-val mono">${posDeg}° (${posRad} rad)</span>
+                </div>
+                <div class="kv-row">
+                    <span class="kv-label">Velocity / Torque</span>
+                    <span class="kv-val mono">${velDeg}°/s · ${torque} Nm</span>
+                </div>
+                <div class="kv-row">
+                    <span class="kv-label">Temp (Surf / Wind / Avg)</span>
+                    <span class="kv-val mono">
+                        <span class="${tempCssClass(motor.surface)}">${motor.surface}°</span> /
+                        <span class="${tempCssClass(motor.winding)}">${motor.winding}°</span> /
+                        <span class="${tempCssClass(motor.avg)}">${Number(motor.avg).toFixed(1)}°C</span>
+                    </span>
+                </div>
+                <div class="kv-row">
+                    <span class="kv-label">Bus Voltage / Mode</span>
+                    <span class="kv-val mono">${vol} · M${motor.mode ?? '-'}</span>
+                </div>
+                <div class="kv-row">
+                    <span class="kv-label">Motor State</span>
+                    <span class="kv-val mono ${faultCls}">${faultTxt}</span>
+                </div>
+                <div class="kv-row">
+                    <span class="kv-label">URDF Link</span>
+                    <span class="kv-val mono" style="font-size:0.72rem;">${motor.mesh_name}</span>
+                </div>
+            `;
+            panel.classList.add('visible');
+        }
+
+        function updateStatusPanels(payload) {
+            const st = payload.status || {};
+
+            // Header interface & DDS pill
+            if (st.interface) {
+                document.getElementById('ifaceBadge').textContent = st.simulate ? 'SIM' : st.interface;
+            }
+            const ddsPill = document.getElementById('ddsPill');
+            const ddsDot = document.getElementById('ddsDot');
+            const ddsText = document.getElementById('ddsText');
+            if (st.simulate) {
+                ddsPill.className = 'pill warn';
+                ddsDot.className = 'dot warn';
+                ddsText.textContent = `SIM · ${(st.dds_hz || 12).toFixed(0)} Hz`;
+            } else if (st.dds_connected) {
+                ddsPill.className = 'pill ok';
+                ddsDot.className = 'dot ok';
+                ddsText.textContent = `DDS LIVE · ${(st.dds_hz || 0).toFixed(0)} Hz`;
+            } else {
+                ddsPill.className = 'pill err';
+                ddsDot.className = 'dot';
+                ddsText.textContent = 'DDS Waiting...';
+            }
+
+            // Motion Mode / FSM
+            const mm = st.motion_mode || {};
+            const modeStr = mm.fsm_name && mm.fsm_id !== null && mm.fsm_id !== undefined
+                ? `${mm.fsm_name} (${mm.fsm_id})`
+                : (mm.name || '--');
+            document.getElementById('modeText').textContent = modeStr;
+
+            // BMS
+            const bms = st.bms;
+            if (bms) {
+                const soc = bms.soc;
+                document.getElementById('bmsSoc').textContent = `${soc}%`;
+                document.getElementById('bmsPackV').textContent = `${bms.voltage_v.toFixed(2)} V`;
+                document.getElementById('bmsCellInfo').textContent = bms.cell_count ? `${bms.cell_count}S Pack` : 'BMS';
+                document.getElementById('bmsCurrentPower').textContent = `${bms.current_a.toFixed(2)} A · ${bms.power_w.toFixed(0)} W`;
+                document.getElementById('bmsCellRange').textContent = `${bms.cell_min_mv}–${bms.cell_max_mv} mV (Δ${bms.cell_delta_mv})`;
+                document.getElementById('bmsSohCycle').textContent = `${bms.soh}% · ${bms.cycle} cyc`;
+                document.getElementById('bmsTemps').textContent = (bms.temperatures || []).map(t => `${t}°`).join(' ') || '--';
+
+                const bar = document.getElementById('bmsSocBar');
+                bar.style.width = `${Math.max(0, Math.min(100, soc))}%`;
+                bar.className = 'bar-fill' + (soc <= 20 ? ' err' : soc <= 35 ? ' warn' : '');
+
+                const batPill = document.getElementById('batPill');
+                batPill.className = 'pill ' + (soc <= 20 ? 'err' : soc <= 35 ? 'warn' : 'ok');
+                document.getElementById('batHeaderText').textContent = `${soc}% · ${bms.voltage_v.toFixed(1)}V`;
+            }
+
+            // Mainboard
+            if (st.mainboard && st.mainboard.temperatures) {
+                document.getElementById('mbTemps').textContent = st.mainboard.temperatures.map(t => `${t}°C`).join(' · ');
+            }
+
+            // IMUs
+            const pImu = st.imu_pelvis;
+            const tImu = st.imu_torso;
+            const pT = pImu ? `${pImu.temperature}°C` : '--';
+            const tT = tImu ? `${tImu.temperature}°C` : '--';
+            document.getElementById('imuTemps').textContent = `${pT} / ${tT}`;
+            if (pImu && pImu.rpy_deg) {
+                document.getElementById('pelvisRpy').textContent = pImu.rpy_deg.map(v => `${v >= 0 ? '+' : ''}${v.toFixed(1)}°`).join(' ');
+            }
+            if (tImu && tImu.rpy_deg) {
+                document.getElementById('torsoRpy').textContent = tImu.rpy_deg.map(v => `${v >= 0 ? '+' : ''}${v.toFixed(1)}°`).join(' ');
+            }
+            updatePelvisTilt(pImu);
+
+            // PC2 Host
+            const pc2 = st.pc2;
+            if (pc2) {
+                document.getElementById('pc2Host').textContent = pc2.hostname || 'PC2';
+                const cpuT = pc2.cpu_temp_c != null ? `${pc2.cpu_temp_c.toFixed(0)}°C` : '--';
+                const cpuP = pc2.cpu_percent != null ? `${pc2.cpu_percent.toFixed(0)}%` : '--';
+                document.getElementById('pc2Cpu').textContent = `${cpuP} · ${cpuT}`;
+                if (pc2.memory_used_gb != null) {
+                    document.getElementById('pc2Mem').textContent = `${pc2.memory_used_gb}/${pc2.memory_total_gb} GB (${pc2.memory_percent}%)`;
+                }
+                if (pc2.disk_percent != null) {
+                    document.getElementById('pc2Disk').textContent = `${pc2.disk_percent}% (${pc2.disk_free_gb} GB free)`;
+                }
+                const ips = pc2.ips ? Object.entries(pc2.ips).map(([k, v]) => `${k}:${v}`).join(' ') : '--';
+                document.getElementById('pc2Ips').textContent = ips || '--';
+                document.getElementById('pc2Uptime').textContent = formatUptime(pc2.uptime_sec);
+            }
+        }
+
+        function handleTelemetryPayload(payload) {
+            latestPayload = payload;
+            updateStatusPanels(payload);
+
+            const temps = payload.temperatures || [];
+            if (temps.length > 0) {
+                motorMapById = {};
+                let sum = 0, minT = Infinity, maxT = -Infinity, hottest = null, faultCount = 0;
+
+                for (const m of temps) {
+                    motorMapById[m.motor_id] = m;
+                    const tv = getMotorTempValue(m);
+                    sum += tv;
+                    if (tv < minT) minT = tv;
+                    if (tv > maxT) { maxT = tv; hottest = m; }
+                    if (m.motorstate && m.motorstate !== 0) faultCount++;
+
+                    const mesh = m.mesh_name ? linkMeshes[m.mesh_name] : null;
+                    if (mesh) {
+                        mesh.userData.motorData = m;
+                        if (mesh === selectedMesh) applyMeshMaterial(mesh, 'selected');
+                        else if (mesh === hoveredMesh) applyMeshMaterial(mesh, 'hover');
+                        else applyMeshMaterial(mesh, 'normal');
+                    }
+                }
+
+                const avgT = sum / temps.length;
+                document.getElementById('minTemp').textContent = `${minT.toFixed(1)}°C`;
+                const avgEl = document.getElementById('avgTemp');
+                avgEl.textContent = `${avgT.toFixed(1)}°C`;
+                avgEl.className = `val mono ${tempCssClass(avgT)}`;
+                const maxEl = document.getElementById('maxTemp');
+                maxEl.textContent = `${maxT.toFixed(1)}°C`;
+                maxEl.className = `val mono ${tempCssClass(maxT)}`;
+
+                if (hottest) {
+                    document.getElementById('hottestMotor').textContent = `#${hottest.motor_id} ${hottest.motor_name} (${maxT.toFixed(0)}°C)`;
+                }
+                document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
+
+                const faultPill = document.getElementById('faultPill');
+                const faultText = document.getElementById('faultHeaderText');
+                if (faultCount > 0) {
+                    faultPill.className = 'pill warn';
+                    faultText.textContent = `${faultCount} Motor Flag${faultCount > 1 ? 's' : ''}`;
+                } else {
+                    faultPill.className = 'pill ok';
+                    faultText.textContent = `31 Motors OK`;
+                }
+
+                renderMotorList();
+                renderSelectedMotorInspector();
+            }
+
+            if (payload.positions && payload.positions.length > 0) {
+                updateMotorPositions(payload.positions);
+            }
+        }
+
+        // --- Selection & Raycasting ---
+        const raycaster = new THREE.Raycaster();
+        const mouse = new THREE.Vector2();
+
+        function selectMotorById(motorId) {
+            if (selectedMesh) {
+                const prev = selectedMesh;
+                selectedMesh = null;
+                applyMeshMaterial(prev, 'normal');
+            }
+            selectedMotorId = motorId;
+            if (motorId === null) {
+                document.getElementById('motorInfoPanel').classList.remove('visible');
+                renderMotorList();
+                return;
+            }
+            const m = motorMapById[motorId];
+            if (m && m.mesh_name && linkMeshes[m.mesh_name]) {
+                selectedMesh = linkMeshes[m.mesh_name];
+                applyMeshMaterial(selectedMesh, 'selected');
+            }
+            renderSelectedMotorInspector();
+            renderMotorList();
+        }
+
+        // Only raycast clicks directly on the 3D canvas (ignore UI panel clicks)
+        let pointerDownPos = { x: 0, y: 0 };
+        document.getElementById('canvas-container').addEventListener('pointerdown', e => {
+            pointerDownPos = { x: e.clientX, y: e.clientY };
+        });
+
+        document.getElementById('canvas-container').addEventListener('click', event => {
+            // Ignore orbit-drag releases
+            const dx = event.clientX - pointerDownPos.x;
+            const dy = event.clientY - pointerDownPos.y;
+            if (Math.hypot(dx, dy) > 5) return;
+
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObjects(Object.values(linkMeshes));
+            if (hits.length > 0 && hits[0].object.userData.motorData) {
+                selectMotorById(hits[0].object.userData.motorData.motor_id);
+            } else {
+                selectMotorById(null);
+            }
+        });
+
+        document.getElementById('canvas-container').addEventListener('mousemove', event => {
+            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
+            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
+            raycaster.setFromCamera(mouse, camera);
+            const hits = raycaster.intersectObjects(Object.values(linkMeshes));
+
+            let nextHover = null;
+            if (hits.length > 0 && hits[0].object.userData.motorData && hits[0].object !== selectedMesh) {
+                nextHover = hits[0].object;
+            }
+            if (nextHover !== hoveredMesh) {
+                if (hoveredMesh && hoveredMesh !== selectedMesh) {
+                    applyMeshMaterial(hoveredMesh, 'normal');
+                }
+                hoveredMesh = nextHover;
+                if (hoveredMesh) {
+                    applyMeshMaterial(hoveredMesh, 'hover');
+                    document.body.style.cursor = 'pointer';
+                } else {
+                    document.body.style.cursor = 'default';
+                }
+            }
+        });
+
+        // Click in 31-motor list
+        document.getElementById('motorList').addEventListener('click', e => {
+            const row = e.target.closest('.motor-row');
+            if (!row) return;
+            const id = parseInt(row.dataset.motorId, 10);
+            if (!Number.isNaN(id)) selectMotorById(id);
+        });
+
+        // Group filter tabs
+        document.getElementById('groupTabs').addEventListener('click', e => {
+            const tab = e.target.closest('.gtab');
+            if (!tab) return;
+            document.querySelectorAll('.gtab').forEach(b => b.classList.remove('active'));
+            tab.classList.add('active');
+            activeGroupFilter = tab.dataset.group;
+            renderMotorList();
+        });
+
+        document.getElementById('closePanelBtn').addEventListener('click', () => selectMotorById(null));
+
+        // --- View Controls ---
+        function setCameraPreset(x, y, z) {
+            camera.position.set(x, y, z);
+            controls.target.set(0, 0.94, 0);
+            controls.update();
+        }
+
+        document.getElementById('camFrontBtn').addEventListener('click', () => setCameraPreset(0, 1.32, 3.25));
+        document.getElementById('camSideBtn').addEventListener('click', () => setCameraPreset(3.25, 1.32, 0));
+        document.getElementById('camBackBtn').addEventListener('click', () => setCameraPreset(0, 1.32, -3.25));
+        document.getElementById('resetViewBtn').addEventListener('click', () => setCameraPreset(0, 1.32, 3.25));
+
+        document.getElementById('autoRotateBtn').addEventListener('click', function () {
+            autoRotate = !autoRotate;
+            controls.autoRotate = autoRotate;
+            this.textContent = `Auto Rotate: ${autoRotate ? 'ON' : 'OFF'}`;
+            this.classList.toggle('active', autoRotate);
+        });
+
+        document.getElementById('showPositionsBtn').addEventListener('click', function () {
+            showPositions = !showPositions;
+            this.textContent = `Live Pose: ${showPositions ? 'ON' : 'OFF'}`;
+            this.classList.toggle('active', showPositions);
+            if (!showPositions) {
+                resetAllJointPositions();
+            } else if (latestPayload && latestPayload.positions) {
+                updateMotorPositions(latestPayload.positions);
+            }
+        });
+
+        document.getElementById('wireframeBtn').addEventListener('click', function () {
+            wireframeMode = !wireframeMode;
+            Object.values(linkMeshes).forEach(m => { m.material.wireframe = wireframeMode; });
+            this.textContent = `Wireframe: ${wireframeMode ? 'ON' : 'OFF'}`;
+            this.classList.toggle('active', wireframeMode);
+        });
+
+        document.getElementById('pelvisTiltBtn').addEventListener('click', function () {
+            followPelvisTilt = !followPelvisTilt;
+            this.textContent = `Pelvis Tilt: ${followPelvisTilt ? 'ON' : 'OFF'}`;
+            this.classList.toggle('active', followPelvisTilt);
+            updatePelvisTilt(latestPayload && latestPayload.status ? latestPayload.status.imu_pelvis : null);
+        });
+
+        document.getElementById('colorModeSelect').addEventListener('change', function () {
+            colorMode = this.value;
+            const title = document.getElementById('legendTitle');
+            const sub = document.getElementById('legendSub');
+            const bar = document.getElementById('legendBar');
+            const labels = document.getElementById('legendLabels');
+
+            if (colorMode === 'fault') {
+                title.textContent = 'Motor Status Overlay';
+                sub.textContent = 'motorstate bitfield';
+                bar.style.background = 'linear-gradient(to right, #10b981 0%, #10b981 50%, #f59e0b 50%, #f59e0b 100%)';
+                labels.innerHTML = '<span class="c-ok">Nominal (0x0)</span><span class="c-warn">Flagged (!= 0)</span>';
+            } else {
+                title.textContent = 'Temperature Scale';
+                sub.textContent = colorMode === 'winding' ? 'Winding °C' : colorMode === 'surface' ? 'Surface °C' : 'Avg Motor °C';
+                bar.style.background = 'linear-gradient(to right, #3b82f6 0%, #06b6d4 20%, #10b981 40%, #fbbf24 60%, #f97316 80%, #ef4444 100%)';
+                labels.innerHTML = '<span>20°C</span><span>45°C</span><span>70°C</span><span>100°C</span>';
+            }
+            if (latestPayload) handleTelemetryPayload(latestPayload);
+            else refreshAllMeshColors();
+        });
+
+        // --- Socket.IO ---
+        socket.on('connect', () => {
+            document.getElementById('ddsText').textContent = 'WS Connected...';
+        });
+
+        socket.on('disconnect', () => {
+            document.getElementById('ddsPill').className = 'pill err';
+            document.getElementById('ddsDot').className = 'dot';
+            document.getElementById('ddsText').textContent = 'WS Disconnected';
+        });
+
+        socket.on('motor_update', handleTelemetryPayload);
+
+        // --- Animation Loop & Init ---
+        function animate() {
+            requestAnimationFrame(animate);
+            controls.update();
+            renderer.render(scene, camera);
+        }
+
+        async function init() {
+            initScene();
+            await loadRobotModel();
+            animate();
+            try {
+                const initial = await fetch('/api/status').then(r => r.json());
+                handleTelemetryPayload(initial);
+            } catch (err) {
+                console.warn('Initial /api/status fetch failed:', err);
+            }
+        }
+
+        init();
+    </script>
+</body>
+
+</html>

@@ -1,4 +1,25 @@
-# Unitree G1/H1 3D Temperature Visualizer
+# Unitree H2 EDU (and G1/H1) 3D Web Status Monitor
+
+> **Unitree H2 EDU Quick Start (PC2, Port 8084)**
+>
+> ```bash
+> ./start_h2_monitor.sh
+> # Or explicitly:
+> /home/unitree/anaconda3/envs/unitree/bin/python dashboard_3d.py --robot h2 --interface eth0 --port 8084
+> # Offline simulation mode:
+> /home/unitree/anaconda3/envs/unitree/bin/python dashboard_3d.py --robot h2 --port 8084 --simulate
+> ```
+>
+> Open `http://localhost:8084`, `http://192.168.123.162:8084`, or `http://192.168.124.162:8084`.
+>
+> **H2 EDU Additions:**
+> - Official 31-DoF H2 URDF & 34 visual STL meshes (`assets/h2/H2.urdf`, `assets/h2/meshes/`)
+> - Live DDS telemetry (`rt/lowstate`, `rt/lf/bmsstate`, `rt/lf/mainboardstate`, `rt/lf/secondary_imu`) throttled to 12 Hz over WebSocket
+> - Motion mode / FSM polling (`MotionSwitcherClient` + `LocoClient`), motor fault flags (`motorstate`), dual IMUs, 18S BMS cell monitoring, and PC2 host stats
+
+---
+
+## Original Project Notes (G1/H1)
 
 ![G1 3D Visualizer Screenshot](Unitree_dashboard.jpg)
 
