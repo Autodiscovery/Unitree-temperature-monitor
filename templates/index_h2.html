@@ -581,6 +581,187 @@
             .left-col, .legend { width: 230px; }
             .right-col { width: 250px; }
         }
+
+        /* Camera Trigger Pill */
+        .cam-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            background: rgba(56, 189, 248, 0.16);
+            border: 1px solid rgba(56, 189, 248, 0.45);
+            color: #e0f2fe;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .cam-btn:hover {
+            background: rgba(56, 189, 248, 0.28);
+            border-color: rgba(56, 189, 248, 0.8);
+            transform: translateY(-1px);
+        }
+
+        .cam-btn.active {
+            background: rgba(16, 185, 129, 0.22);
+            border-color: rgba(16, 185, 129, 0.65);
+            color: #a7f3d0;
+        }
+
+        /* Floating Draggable Camera Pop-up */
+        .camera-popup {
+            position: fixed;
+            top: 84px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 640px;
+            min-width: 340px;
+            max-width: 94vw;
+            z-index: 300;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            resize: both;
+            border: 1px solid rgba(56, 189, 248, 0.38);
+            box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
+        }
+
+        .camera-popup.visible {
+            display: flex;
+        }
+
+        .camera-popup.large {
+            width: 880px;
+        }
+
+        .camera-popup.fullscreen {
+            top: 14px !important;
+            left: 14px !important;
+            transform: none !important;
+            width: calc(100vw - 28px) !important;
+            height: calc(100vh - 28px) !important;
+            max-width: none;
+            resize: none;
+        }
+
+        .cam-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 10px;
+            padding: 9px 12px;
+            background: rgba(15, 23, 42, 0.92);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            cursor: move;
+        }
+
+        .cam-title-group {
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .cam-title {
+            font-size: 0.82rem;
+            font-weight: 700;
+            letter-spacing: 0.03em;
+            color: #f1f5f9;
+            white-space: nowrap;
+        }
+
+        .cam-meta {
+            font-size: 0.72rem;
+            color: #7dd3fc;
+            white-space: nowrap;
+        }
+
+        .cam-actions {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .cam-mini-btn {
+            padding: 3px 8px;
+            font-size: 0.72rem;
+            font-weight: 600;
+            border-radius: 6px;
+            background: rgba(51, 65, 85, 0.65);
+            border: 1px solid rgba(148, 163, 184, 0.24);
+            color: #e2e8f0;
+            cursor: pointer;
+            transition: background 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .cam-mini-btn:hover {
+            background: rgba(56, 189, 248, 0.28);
+            border-color: rgba(56, 189, 248, 0.55);
+        }
+
+        .cam-mini-btn.active {
+            background: rgba(245, 158, 11, 0.25);
+            border-color: rgba(245, 158, 11, 0.6);
+            color: #fde68a;
+        }
+
+        .cam-body {
+            position: relative;
+            background: #020617;
+            aspect-ratio: 16 / 9;
+            width: 100%;
+            flex: 1;
+            display: flex;
+            align-items: center;
+            justify-content: center;
+            overflow: hidden;
+        }
+
+        .camera-popup.fullscreen .cam-body {
+            aspect-ratio: auto;
+        }
+
+        #cameraStreamImg {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+            background: #020617;
+        }
+
+        .cam-overlay-msg {
+            position: absolute;
+            inset: 0;
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            justify-content: center;
+            gap: 8px;
+            background: rgba(2, 6, 23, 0.82);
+            color: #cbd5e1;
+            font-size: 0.85rem;
+            text-align: center;
+            padding: 16px;
+        }
+
+        .cam-overlay-msg.hidden {
+            display: none;
+        }
+
+        .cam-footer {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 6px 12px;
+            background: rgba(15, 23, 42, 0.9);
+            border-top: 1px solid rgba(148, 163, 184, 0.14);
+            font-size: 0.72rem;
+            color: var(--muted);
+        }
     </style>
 </head>
 
@@ -618,6 +799,45 @@
             <div class="pill" id="faultPill">
                 <span id="faultHeaderText">Motors: --</span>
             </div>
+            <button class="cam-btn" id="cameraToggleBtn" title="Toggle Live Head Camera Feed (Shortcut: C)">
+                <span class="dot" id="camBtnDot" style="background:#38bdf8;"></span>
+                <span>Camera Feed</span>
+            </button>
+        </div>
+    </div>
+
+    <!-- Floating Camera Feed Pop-up -->
+    <div class="camera-popup glass" id="cameraPopup" role="dialog" aria-label="H2 Head Camera Feed">
+        <div class="cam-header" id="cameraDragHandle">
+            <div class="cam-title-group">
+                <span class="dot ok" id="camLiveDot"></span>
+                <span class="cam-title">H2 Head Camera</span>
+                <span class="cam-meta mono" id="camMetaText">Connecting...</span>
+            </div>
+            <div class="cam-actions">
+                <select id="camFpsSelect" title="Stream frame rate">
+                    <option value="5">5 FPS</option>
+                    <option value="10">10 FPS</option>
+                    <option value="15" selected>15 FPS</option>
+                    <option value="20">20 FPS</option>
+                </select>
+                <button class="cam-mini-btn" id="camPauseBtn" title="Pause / Resume stream">Pause</button>
+                <button class="cam-mini-btn" id="camSnapshotBtn" title="Download JPEG snapshot">Snapshot</button>
+                <button class="cam-mini-btn" id="camSizeBtn" title="Toggle popup size">Expand</button>
+                <button class="cam-mini-btn" id="camFullscreenBtn" title="Toggle fullscreen">Full</button>
+                <button class="close-btn" id="camCloseBtn" title="Close Camera (Esc)">×</button>
+            </div>
+        </div>
+        <div class="cam-body">
+            <img id="cameraStreamImg" alt="Unitree H2 Head Camera Feed">
+            <div class="cam-overlay-msg" id="camOverlayMsg">
+                <div class="loader" style="width:32px;height:32px;border-width:2px;"></div>
+                <span id="camOverlayText">Connecting to H2 videohub...</span>
+            </div>
+        </div>
+        <div class="cam-footer mono">
+            <span id="camFooterLeft">Source: videohub (VideoClient)</span>
+            <span id="camFooterRight">Drag title bar · Resize corner · Press C to toggle</span>
         </div>
     </div>
 
@@ -1618,6 +1838,213 @@
             }
             if (latestPayload) handleTelemetryPayload(latestPayload);
             else refreshAllMeshColors();
+        });
+
+        // --- Floating Camera Pop-up ---
+        const cameraPopup = document.getElementById('cameraPopup');
+        const cameraImg = document.getElementById('cameraStreamImg');
+        const camOverlay = document.getElementById('camOverlayMsg');
+        const camOverlayText = document.getElementById('camOverlayText');
+        const camMetaText = document.getElementById('camMetaText');
+        const camLiveDot = document.getElementById('camLiveDot');
+        const camToggleBtn = document.getElementById('cameraToggleBtn');
+        const camBtnDot = document.getElementById('camBtnDot');
+        const camPauseBtn = document.getElementById('camPauseBtn');
+        const camFpsSelect = document.getElementById('camFpsSelect');
+        const camSizeBtn = document.getElementById('camSizeBtn');
+        const camFullscreenBtn = document.getElementById('camFullscreenBtn');
+
+        let cameraOpen = false;
+        let cameraPaused = false;
+        let cameraInfoTimer = null;
+
+        function startCameraStream() {
+            const fps = camFpsSelect.value || '15';
+            camOverlayText.textContent = 'Connecting to H2 videohub...';
+            camOverlay.classList.remove('hidden');
+            camLiveDot.className = 'dot warn';
+            camMetaText.textContent = 'Connecting...';
+            cameraImg.src = `/api/camera/stream?fps=${encodeURIComponent(fps)}&t=${Date.now()}`;
+        }
+
+        function stopCameraStream() {
+            // Clearing src aborts the MJPEG HTTP stream so backend stops polling videohub immediately
+            cameraImg.removeAttribute('src');
+            cameraImg.src = '';
+        }
+
+        async function pollCameraInfo() {
+            if (!cameraOpen) return;
+            try {
+                const info = await fetch('/api/camera/info').then(r => r.json());
+                if (info.simulate) {
+                    camMetaText.textContent = 'Unavailable in SIM';
+                    camOverlayText.textContent = 'Camera feed is unavailable in simulation mode.';
+                    camOverlay.classList.remove('hidden');
+                    camLiveDot.className = 'dot';
+                    return;
+                }
+                if (info.error && !cameraPaused) {
+                    camMetaText.textContent = 'Feed error';
+                    camOverlayText.textContent = info.error;
+                    camOverlay.classList.remove('hidden');
+                    camLiveDot.className = 'dot';
+                    return;
+                }
+                if (cameraPaused) {
+                    const dims = info.width && info.height ? `${info.width}×${info.height} · ` : '';
+                    camMetaText.textContent = `${dims}PAUSED`;
+                    camLiveDot.className = 'dot warn';
+                } else if (info.width && info.height) {
+                    const fpsStr = info.fps ? `${info.fps.toFixed(1)} FPS` : `${camFpsSelect.value} FPS`;
+                    const kbStr = info.size_kb ? ` · ${info.size_kb} KB` : '';
+                    camMetaText.textContent = `${info.width}×${info.height} · ${fpsStr}${kbStr}`;
+                    camLiveDot.className = 'dot ok';
+                }
+            } catch (_) {
+                // Ignore transient polling failures
+            }
+        }
+
+        function openCameraPopup() {
+            cameraOpen = true;
+            cameraPaused = false;
+            camPauseBtn.textContent = 'Pause';
+            camPauseBtn.classList.remove('active');
+            cameraPopup.classList.add('visible');
+            camToggleBtn.classList.add('active');
+            camBtnDot.style.background = '#10b981';
+            startCameraStream();
+            pollCameraInfo();
+            if (cameraInfoTimer) clearInterval(cameraInfoTimer);
+            cameraInfoTimer = setInterval(pollCameraInfo, 1500);
+        }
+
+        function closeCameraPopup() {
+            cameraOpen = false;
+            cameraPaused = false;
+            cameraPopup.classList.remove('visible');
+            cameraPopup.classList.remove('fullscreen');
+            camToggleBtn.classList.remove('active');
+            camBtnDot.style.background = '#38bdf8';
+            stopCameraStream();
+            if (cameraInfoTimer) {
+                clearInterval(cameraInfoTimer);
+                cameraInfoTimer = null;
+            }
+        }
+
+        cameraImg.addEventListener('load', () => {
+            if (cameraOpen && !cameraPaused) {
+                camOverlay.classList.add('hidden');
+                camLiveDot.className = 'dot ok';
+            }
+        });
+
+        cameraImg.addEventListener('error', () => {
+            if (cameraOpen && !cameraPaused) {
+                camOverlayText.textContent = 'Camera stream unavailable (retrying or check videohub)';
+                camOverlay.classList.remove('hidden');
+                camLiveDot.className = 'dot';
+            }
+        });
+
+        camToggleBtn.addEventListener('click', () => {
+            if (cameraOpen) closeCameraPopup();
+            else openCameraPopup();
+        });
+
+        document.getElementById('camCloseBtn').addEventListener('click', closeCameraPopup);
+
+        camPauseBtn.addEventListener('click', () => {
+            if (!cameraOpen) return;
+            cameraPaused = !cameraPaused;
+            if (cameraPaused) {
+                // Capture single snapshot to hold visually while closing live MJPEG stream
+                cameraImg.src = `/api/camera/snapshot?t=${Date.now()}`;
+                camPauseBtn.textContent = 'Resume';
+                camPauseBtn.classList.add('active');
+                camLiveDot.className = 'dot warn';
+                camMetaText.textContent = 'PAUSED';
+            } else {
+                camPauseBtn.textContent = 'Pause';
+                camPauseBtn.classList.remove('active');
+                startCameraStream();
+            }
+        });
+
+        camFpsSelect.addEventListener('change', () => {
+            if (cameraOpen && !cameraPaused) {
+                startCameraStream();
+            }
+        });
+
+        document.getElementById('camSnapshotBtn').addEventListener('click', () => {
+            const a = document.createElement('a');
+            a.href = `/api/camera/snapshot?download=1&t=${Date.now()}`;
+            a.download = `h2_camera_${Date.now()}.jpg`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+        });
+
+        camSizeBtn.addEventListener('click', () => {
+            cameraPopup.classList.remove('fullscreen');
+            const isLarge = cameraPopup.classList.toggle('large');
+            cameraPopup.style.width = '';
+            cameraPopup.style.height = '';
+            camSizeBtn.textContent = isLarge ? 'Compact' : 'Expand';
+            camFullscreenBtn.classList.remove('active');
+        });
+
+        camFullscreenBtn.addEventListener('click', () => {
+            const isFs = cameraPopup.classList.toggle('fullscreen');
+            camFullscreenBtn.classList.toggle('active', isFs);
+            camFullscreenBtn.textContent = isFs ? 'Exit Full' : 'Full';
+        });
+
+        // Dragging support on title bar
+        (function setupCameraDrag() {
+            const handle = document.getElementById('cameraDragHandle');
+            let dragging = false;
+            let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+            handle.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('button, select')) return;
+                if (cameraPopup.classList.contains('fullscreen')) return;
+                dragging = true;
+                const rect = cameraPopup.getBoundingClientRect();
+                cameraPopup.style.left = rect.left + 'px';
+                cameraPopup.style.top = rect.top + 'px';
+                cameraPopup.style.transform = 'none';
+                startX = e.clientX;
+                startY = e.clientY;
+                origLeft = rect.left;
+                origTop = rect.top;
+                handle.setPointerCapture(e.pointerId);
+            });
+
+            handle.addEventListener('pointermove', (e) => {
+                if (!dragging) return;
+                const nextLeft = Math.max(8, Math.min(window.innerWidth - 120, origLeft + (e.clientX - startX)));
+                const nextTop = Math.max(8, Math.min(window.innerHeight - 60, origTop + (e.clientY - startY)));
+                cameraPopup.style.left = nextLeft + 'px';
+                cameraPopup.style.top = nextTop + 'px';
+            });
+
+            handle.addEventListener('pointerup', () => { dragging = false; });
+            handle.addEventListener('pointercancel', () => { dragging = false; });
+        })();
+
+        // Keyboard shortcuts: C toggles camera popup, Escape closes it
+        window.addEventListener('keydown', (e) => {
+            if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
+            if (e.key === 'c' || e.key === 'C') {
+                if (cameraOpen) closeCameraPopup();
+                else openCameraPopup();
+            } else if (e.key === 'Escape' && cameraOpen) {
+                closeCameraPopup();
+            }
         });
 
         // --- Socket.IO ---

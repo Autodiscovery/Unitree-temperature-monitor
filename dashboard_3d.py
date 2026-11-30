@@ -17,11 +17,12 @@ import os
 import random
 import secrets
 import socket
+import struct
 import sys
 import time
 from threading import Lock, Thread
 
-from flask import Flask, jsonify, render_template, send_from_directory
+from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 from flask_socketio import SocketIO
 
 try:
@@ -51,6 +52,170 @@ IMUState_ = None
 
 # Keep subscriber references alive for process lifetime
 _subscribers = []
+
+
+def _parse_jpeg_dims(data: bytes):
+    """Extract (width, height) from JPEG SOF0/SOF2 marker without external deps."""
+    for marker in (b"\xff\xc0", b"\xff\xc2"):
+        pos = data.find(marker)
+        if pos != -1 and pos + 9 <= len(data):
+            try:
+                h, w = struct.unpack(">HH", data[pos + 5 : pos + 9])
+                if 0 < w < 10000 and 0 < h < 10000:
+                    return w, h
+            except struct.error:
+                pass
+    return None, None
+
+
+class CameraManager:
+    """On-demand JPEG camera streamer backed by Unitree SDK2 VideoClient (videohub).
+
+    Fetches frames only when at least one viewer is connected or a snapshot is
+    requested, so idle CPU and DDS overhead stay at zero.
+    """
+
+    def __init__(self):
+        self._rpc_lock = Lock()
+        self._state_lock = Lock()
+        self._client = None
+        self._client_failed_at = 0.0
+        self._latest_jpeg = None
+        self._latest_ts = 0.0
+        self._width = None
+        self._height = None
+        self._size_kb = 0.0
+        self._fps = 0.0
+        self._last_error = None
+        self._active_viewers = 0
+
+    def _ensure_client(self):
+        if SIMULATE_MODE:
+            return None
+        if self._client is not None:
+            return self._client
+        # Avoid tight retry loops if videohub is unavailable
+        if time.monotonic() - self._client_failed_at < 3.0:
+            return None
+        try:
+            from unitree_sdk2py.go2.video.video_client import VideoClient
+
+            vc = VideoClient()
+            vc.SetTimeout(2.0)
+            vc.Init()
+            self._client = vc
+            self._last_error = None
+            return vc
+        except Exception as exc:
+            self._client_failed_at = time.monotonic()
+            self._last_error = str(exc)
+            return None
+
+    def fetch_frame(self, max_age: float = 0.04):
+        """Fetch a fresh JPEG frame (or return recent cached frame if fresh enough)."""
+        now = time.monotonic()
+        with self._state_lock:
+            if self._latest_jpeg is not None and (now - self._latest_ts) < max_age:
+                return self._latest_jpeg
+
+        with self._rpc_lock:
+            # Re-check after acquiring RPC lock in case another viewer just refreshed
+            now = time.monotonic()
+            with self._state_lock:
+                if self._latest_jpeg is not None and (now - self._latest_ts) < max_age:
+                    return self._latest_jpeg
+
+            vc = self._ensure_client()
+            if vc is None:
+                return None
+
+            try:
+                code, raw = vc.GetImageSample()
+            except Exception as exc:
+                with self._state_lock:
+                    self._last_error = f"VideoClient error: {exc}"
+                return None
+
+            if code != 0 or not raw:
+                with self._state_lock:
+                    self._last_error = f"VideoClient returned code {code}"
+                return None
+
+            buf = bytes(raw)
+            if not buf.startswith(b"\xff\xd8"):
+                with self._state_lock:
+                    self._last_error = "Invalid JPEG header from videohub"
+                return None
+
+            # Trim trailing zero-padding bytes after JPEG EOI marker (\xff\xd9)
+            eoi = buf.rfind(b"\xff\xd9")
+            if eoi != -1:
+                buf = buf[: eoi + 2]
+
+            t_done = time.monotonic()
+            with self._state_lock:
+                if self._latest_ts > 0:
+                    dt = t_done - self._latest_ts
+                    if dt > 0:
+                        inst_fps = 1.0 / dt
+                        self._fps = round(0.7 * self._fps + 0.3 * inst_fps, 1) if self._fps else round(inst_fps, 1)
+                if self._width is None:
+                    self._width, self._height = _parse_jpeg_dims(buf)
+                self._latest_jpeg = buf
+                self._latest_ts = t_done
+                self._size_kb = round(len(buf) / 1024.0, 1)
+                self._last_error = None
+            return buf
+
+    def stream_generator(self, target_fps: float = 15.0):
+        """Yield MJPEG multipart frames while client stays connected."""
+        target_fps = max(1.0, min(25.0, float(target_fps)))
+        interval = 1.0 / target_fps
+
+        with self._state_lock:
+            self._active_viewers += 1
+
+        try:
+            while True:
+                t0 = time.monotonic()
+                frame = self.fetch_frame(max_age=interval * 0.75)
+                if frame is not None:
+                    yield (
+                        b"--frame\r\n"
+                        b"Content-Type: image/jpeg\r\n"
+                        b"Content-Length: " + str(len(frame)).encode("ascii") + b"\r\n\r\n"
+                        + frame
+                        + b"\r\n"
+                    )
+                else:
+                    time.sleep(0.35)
+                    continue
+
+                elapsed = time.monotonic() - t0
+                sleep_for = interval - elapsed
+                if sleep_for > 0:
+                    time.sleep(sleep_for)
+        finally:
+            with self._state_lock:
+                self._active_viewers = max(0, self._active_viewers - 1)
+                if self._active_viewers == 0:
+                    self._fps = 0.0
+
+    def get_info(self):
+        with self._state_lock:
+            return {
+                "available": not SIMULATE_MODE and (self._latest_jpeg is not None or self._last_error is None),
+                "simulate": SIMULATE_MODE,
+                "width": self._width,
+                "height": self._height,
+                "fps": self._fps,
+                "size_kb": self._size_kb,
+                "active_viewers": self._active_viewers,
+                "error": self._last_error,
+            }
+
+
+camera_manager = CameraManager()
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY", secrets.token_hex(16))
@@ -824,6 +989,47 @@ def serve_js(filename):
     """Serve local JavaScript dependencies for offline support."""
     js_path = os.path.join(os.path.dirname(__file__), "assets", "js")
     return send_from_directory(js_path, filename)
+
+
+@app.route("/api/camera/stream")
+def camera_stream():
+    """Live MJPEG stream from H2 head camera (VideoClient / videohub)."""
+    if SIMULATE_MODE:
+        return jsonify({"error": "Camera feed unavailable in simulation mode"}), 503
+    try:
+        fps = float(request.args.get("fps", 15))
+    except (TypeError, ValueError):
+        fps = 15.0
+    return Response(
+        camera_manager.stream_generator(target_fps=fps),
+        mimetype="multipart/x-mixed-replace; boundary=frame",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
+
+
+@app.route("/api/camera/snapshot")
+def camera_snapshot():
+    """Single JPEG frame from H2 head camera."""
+    if SIMULATE_MODE:
+        return jsonify({"error": "Camera feed unavailable in simulation mode"}), 503
+    frame = camera_manager.fetch_frame(max_age=0.05)
+    if frame is None:
+        return jsonify({"error": camera_manager.get_info().get("error") or "No camera frame available"}), 503
+    headers = {"Cache-Control": "no-store, no-cache, must-revalidate, max-age=0"}
+    if request.args.get("download") == "1":
+        ts = time.strftime("%Y%m%d_%H%M%S")
+        headers["Content-Disposition"] = f'attachment; filename="h2_camera_{ts}.jpg"'
+    return Response(frame, mimetype="image/jpeg", headers=headers)
+
+
+@app.route("/api/camera/info")
+def camera_info():
+    """Return camera stream metadata (resolution, FPS, active viewers, status)."""
+    return jsonify(camera_manager.get_info())
 
 
 @app.route("/health")
