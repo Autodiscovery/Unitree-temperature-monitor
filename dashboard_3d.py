@@ -11,16 +11,20 @@ Based on Autodiscovery/Unitree-temperature-monitor, extended for Unitree H2 EDU:
 """
 
 import argparse
+import json
 import logging
 import math
 import os
+import platform
 import random
 import secrets
+import signal
 import socket
 import struct
+import subprocess
 import sys
 import time
-from threading import Lock, Thread
+from threading import Event, Lock, Thread
 
 from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 from flask_socketio import SocketIO
@@ -216,6 +220,1017 @@ class CameraManager:
 
 
 camera_manager = CameraManager()
+
+# ---------------------------------------------------------------------------
+# Unitree H2 Virtual RC Controller (rt/wirelesscontroller + optional SDK RPC)
+# ---------------------------------------------------------------------------
+RC_KEY_BITS = {
+    "R1": 1 << 0,
+    "L1": 1 << 1,
+    "START": 1 << 2,
+    "SELECT": 1 << 3,
+    "R2": 1 << 4,
+    "L2": 1 << 5,
+    "F1": 1 << 6,
+    "F2": 1 << 7,
+    "A": 1 << 8,
+    "B": 1 << 9,
+    "X": 1 << 10,
+    "Y": 1 << 11,
+    "UP": 1 << 12,
+    "RIGHT": 1 << 13,
+    "DOWN": 1 << 14,
+    "LEFT": 1 << 15,
+}
+
+# Exact mapping of Unitree H2 RC Controller reference card
+RC_COMMANDS = {
+    # Mode (H2)
+    "zero_moment": {
+        "label": "Zero Moment",
+        "combo": "L2 + Y",
+        "keys": ["L2", "Y"],
+        "mode": "short",
+        "category": "mode",
+        "loco_rpc": "zero_torque",
+        "confirm": True,
+        "note": "Drops all motor torque immediately.",
+    },
+    "damping": {
+        "label": "① Damping",
+        "combo": "L2 + B",
+        "keys": ["L2", "B"],
+        "mode": "short",
+        "category": "mode",
+        "loco_rpc": "damp",
+        "priority": "estop",
+        "note": "Enters safe passive damping mode.",
+    },
+    "damping_protect": {
+        "label": "① Damping Protection (5s)",
+        "combo": "L2 + B (5s)",
+        "keys": ["L2", "B"],
+        "mode": "long_5s",
+        "category": "mode",
+        "priority": "estop",
+        "note": "In motion control mode, long-press ① for 5s to enter damping protection.",
+    },
+    "locked_standing": {
+        "label": "② Locked Standing",
+        "combo": "L2 + Up",
+        "keys": ["L2", "UP"],
+        "mode": "short",
+        "category": "mode",
+        "loco_rpc": "stand_up",
+        "note": "Requires manual assistance when hanging.",
+    },
+    "lie_stand": {
+        "label": "③ Lie <-> Stand",
+        "combo": "L2 + X",
+        "keys": ["L2", "X"],
+        "mode": "short",
+        "category": "mode",
+        "note": "Toggle between lying down and standing.",
+    },
+    # Box Out / In (④)
+    "box_out": {
+        "label": "④ Box Out",
+        "combo": "L1 + Up (2s)",
+        "keys": ["L1", "UP"],
+        "mode": "long_2s",
+        "category": "box",
+        "note": "Hold 2s to start Box Out sequence.",
+    },
+    "box_in": {
+        "label": "④ Box In",
+        "combo": "L1 + Down (2s)",
+        "keys": ["L1", "DOWN"],
+        "mode": "long_2s",
+        "category": "box",
+        "note": "Hold 2s to start Box In sequence.",
+    },
+    "box_prev": {
+        "label": "④ Step Previous",
+        "combo": "2× START",
+        "keys": ["START"],
+        "mode": "double_click",
+        "category": "box",
+        "note": "Box Out/In previous step (steps 2 & 3).",
+    },
+    "box_next": {
+        "label": "④ Step Next",
+        "combo": "2× SELECT",
+        "keys": ["SELECT"],
+        "mode": "double_click",
+        "category": "box",
+        "note": "Box Out/In next step (steps 2 & 3).",
+    },
+    # Motion Control Switching (▲ 2s long press)
+    "running_mode": {
+        "label": "⑤ Running Mode",
+        "combo": "R2 + A (2s)",
+        "keys": ["R2", "A"],
+        "mode": "long_2s",
+        "category": "motion",
+        "note": "Hold 2s. Requires manual assistance to stand upright.",
+    },
+    "regular_mode": {
+        "label": "⑥ Regular Mode",
+        "combo": "R1 + Y (2s)",
+        "keys": ["R1", "Y"],
+        "mode": "long_2s",
+        "category": "motion",
+        "note": "Hold 2s. Standard walking & interactive motions.",
+    },
+    "dance_mode": {
+        "label": "⑦ Dance Mode",
+        "combo": "R1 + B (2s)",
+        "keys": ["R1", "B"],
+        "mode": "long_2s",
+        "category": "motion",
+        "note": "Hold 2s. Required before Dance 1–4 movements.",
+    },
+    # Dance Movements (★ single short press, performed in Dance Mode)
+    "dance_1": {
+        "label": "Dance 1 (↓ 0.6m)",
+        "combo": "R1 + Up",
+        "keys": ["R1", "UP"],
+        "mode": "short",
+        "category": "dance",
+        "note": "Clearance: ↓ 0.6m. Requires Dance Mode.",
+    },
+    "dance_2": {
+        "label": "Dance 2 (←0.6m, ↑1m)",
+        "combo": "R1 + Down",
+        "keys": ["R1", "DOWN"],
+        "mode": "short",
+        "category": "dance",
+        "note": "Clearance: ←0.6m, ↑1m. Requires Dance Mode.",
+    },
+    "dance_3": {
+        "label": "Dance 3 (→1.6m, ↓0.6m)",
+        "combo": "R1 + Left",
+        "keys": ["R1", "LEFT"],
+        "mode": "short",
+        "category": "dance",
+        "note": "Clearance: →1.6m, ↓0.6m. Requires Dance Mode.",
+    },
+    "dance_4": {
+        "label": "Dance 4 (↑0.5m, ↓1.2m, →1.8m)",
+        "combo": "R1 + Right",
+        "keys": ["R1", "RIGHT"],
+        "mode": "short",
+        "category": "dance",
+        "note": "Clearance: ↑0.5m, ↓1.2m, →1.8m. Requires Dance Mode.",
+    },
+    "dance_estop": {
+        "label": "Dance E-Stop",
+        "combo": "2× START",
+        "keys": ["START"],
+        "mode": "double_click",
+        "category": "dance",
+        "priority": "estop",
+        "note": "Emergency-stop motion during dance.",
+    },
+    # Interactional (★ single short press, performed in Regular Mode)
+    "handshake": {
+        "label": "Handshake",
+        "combo": "SELECT + A",
+        "keys": ["SELECT", "A"],
+        "mode": "short",
+        "category": "interactional",
+        "arm_action_id": 27,
+    },
+    "wave_hand": {
+        "label": "Wave Hand",
+        "combo": "SELECT + Y",
+        "keys": ["SELECT", "Y"],
+        "mode": "short",
+        "category": "interactional",
+        "arm_action_id": 26,
+    },
+    "reject": {
+        "label": "Reject",
+        "combo": "SELECT + X",
+        "keys": ["SELECT", "X"],
+        "mode": "short",
+        "category": "interactional",
+        "arm_action_id": 22,
+    },
+    "face_wave": {
+        "label": "Face Wave",
+        "combo": "2× Y",
+        "keys": ["Y"],
+        "mode": "double_click",
+        "category": "interactional",
+        "arm_action_id": 25,
+    },
+    "right_kiss": {
+        "label": "Right Kiss",
+        "combo": "2× X",
+        "keys": ["X"],
+        "mode": "double_click",
+        "category": "interactional",
+        "arm_action_id": 13,
+    },
+    "clap": {
+        "label": "Clap",
+        "combo": "2× A",
+        "keys": ["A"],
+        "mode": "double_click",
+        "category": "interactional",
+        "arm_action_id": 17,
+    },
+    "right_raise": {
+        "label": "Right Raise",
+        "combo": "2× B",
+        "keys": ["B"],
+        "mode": "double_click",
+        "category": "interactional",
+        "arm_action_id": 23,
+    },
+    "flex_left": {
+        "label": "Flex Left",
+        "combo": "2× Left",
+        "keys": ["LEFT"],
+        "mode": "double_click",
+        "category": "interactional",
+    },
+    "flex_right": {
+        "label": "Flex Right",
+        "combo": "2× Right",
+        "keys": ["RIGHT"],
+        "mode": "double_click",
+        "category": "interactional",
+    },
+    "release": {
+        "label": "Release / Stop Interactive",
+        "combo": "2× Down",
+        "keys": ["DOWN"],
+        "mode": "double_click",
+        "category": "interactional",
+        "arm_action_id": 99,
+        "priority": "estop",
+    },
+    "stepping_standing": {
+        "label": "Stepping / Standing",
+        "combo": "START",
+        "keys": ["START"],
+        "mode": "short",
+        "category": "interactional",
+    },
+}
+
+
+def _keys_to_mask(key_names):
+    mask = 0
+    for k in key_names:
+        bit = RC_KEY_BITS.get(str(k).upper(), 0)
+        mask |= bit
+    return mask & 0xFFFF
+
+
+class RemoteControlManager:
+    """Publishes virtual Unitree RC packets on rt/wirelesscontroller at 50 Hz
+    and supports optional direct SDK RPCs (LocoClient / G1ArmActionClient).
+
+    When idle (no active button sequence, no raw key held, sticks zeroed),
+    no DDS packets are transmitted so the physical RC controller and Unitree
+    app are never interfered with.
+    """
+
+    def __init__(self):
+        self._lock = Lock()
+        self._pub = None
+        self._wc_ctor = None
+        self._loco_client = None
+        self._arm_client = None
+        self._seq_cancel = Event()
+        self._seq_id = 0
+
+        # Active state
+        self._sticks = {"lx": 0.0, "ly": 0.0, "rx": 0.0, "ry": 0.0}
+        self._sticks_updated_at = 0.0
+        self._raw_keys = 0
+        self._raw_key_names = []
+        self._raw_keys_updated_at = 0.0
+        self._seq_keys = 0
+        self._active_command = None
+        self._last_command = None
+        self._arm_action_state = None
+        self._loop_started = False
+
+    def init_dds(self):
+        """Initialize rt/wirelesscontroller publisher and rt/arm/action/state subscriber."""
+        if SIMULATE_MODE:
+            return
+        try:
+            from unitree_sdk2py.core.channel import ChannelPublisher, ChannelSubscriber
+            from unitree_sdk2py.idl.default import unitree_go_msg_dds__WirelessController_
+            from unitree_sdk2py.idl.std_msgs.msg.dds_ import String_
+            from unitree_sdk2py.idl.unitree_go.msg.dds_ import WirelessController_
+
+            pub = ChannelPublisher("rt/wirelesscontroller", WirelessController_)
+            pub.Init()
+            self._pub = pub
+            self._wc_ctor = unitree_go_msg_dds__WirelessController_
+            print("  Publisher : rt/wirelesscontroller")
+
+            def _on_arm_state(msg):
+                try:
+                    parsed = json.loads(msg.data) if msg.data else None
+                except Exception:
+                    parsed = {"raw": str(msg.data)}
+                with self._lock:
+                    self._arm_action_state = parsed
+
+            arm_sub = ChannelSubscriber("rt/arm/action/state", String_)
+            arm_sub.Init(_on_arm_state, 10)
+            _subscribers.append(arm_sub)
+            print("  Subscribed: rt/arm/action/state")
+        except Exception as exc:
+            print(f"[RemoteControl] DDS init warning: {exc}")
+
+    def start(self):
+        with self._lock:
+            if self._loop_started:
+                return
+            self._loop_started = True
+        Thread(target=self._tx_loop, daemon=True, name="rc-tx-loop").start()
+
+    def _ensure_loco_client(self):
+        if SIMULATE_MODE:
+            return None
+        if self._loco_client is not None:
+            return self._loco_client
+        try:
+            from unitree_sdk2py.h2.loco.h2_loco_client import LocoClient
+
+            c = LocoClient()
+            c.SetTimeout(2.5)
+            c.Init()
+            self._loco_client = c
+            return c
+        except Exception as exc:
+            print(f"[RemoteControl] LocoClient init warning: {exc}")
+            return None
+
+    def _ensure_arm_client(self):
+        if SIMULATE_MODE:
+            return None
+        if self._arm_client is not None:
+            return self._arm_client
+        try:
+            from unitree_sdk2py.g1.arm.g1_arm_action_client import G1ArmActionClient
+
+            c = G1ArmActionClient()
+            c.SetTimeout(2.5)
+            c.Init()
+            self._arm_client = c
+            return c
+        except Exception as exc:
+            print(f"[RemoteControl] G1ArmActionClient init warning: {exc}")
+            return None
+
+    def _write_frame(self, lx: float, ly: float, rx: float, ry: float, keys: int):
+        if SIMULATE_MODE or self._pub is None or self._wc_ctor is None:
+            return
+        try:
+            msg = self._wc_ctor()
+            msg.lx = float(lx)
+            msg.ly = float(ly)
+            msg.rx = float(rx)
+            msg.ry = float(ry)
+            msg.keys = int(keys) & 0xFFFF
+            self._pub.Write(msg)
+        except Exception as exc:
+            print(f"[RemoteControl] publish error: {exc}")
+
+    def _tx_loop(self):
+        """50 Hz transmitter active only while sticks or keys are non-zero,
+        sending a short burst of zero frames on release before going idle."""
+        period = 0.02  # 50 Hz
+        tail_zero_frames = 0
+
+        while True:
+            mono = time.monotonic()
+            with self._lock:
+                # Dead-man timeout for virtual sticks (0.6s without refresh -> zero)
+                if self._sticks_updated_at > 0 and (mono - self._sticks_updated_at) > 0.6:
+                    self._sticks = {"lx": 0.0, "ly": 0.0, "rx": 0.0, "ry": 0.0}
+                    self._sticks_updated_at = 0.0
+
+                # Safety timeout for raw held keys (6.0s max continuous hold without refresh)
+                if self._raw_keys != 0 and self._raw_keys_updated_at > 0 and (mono - self._raw_keys_updated_at) > 6.0:
+                    self._raw_keys = 0
+                    self._raw_key_names = []
+                    self._raw_keys_updated_at = 0.0
+
+                lx = self._sticks["lx"]
+                ly = self._sticks["ly"]
+                rx = self._sticks["rx"]
+                ry = self._sticks["ry"]
+                keys = (self._seq_keys | self._raw_keys) & 0xFFFF
+
+            active = (keys != 0) or (abs(lx) > 1e-3) or (abs(ly) > 1e-3) or (abs(rx) > 1e-3) or (abs(ry) > 1e-3)
+            if active:
+                self._write_frame(lx, ly, rx, ry, keys)
+                tail_zero_frames = 8  # Send 8 zero frames (~160 ms) after release
+            elif tail_zero_frames > 0:
+                self._write_frame(0.0, 0.0, 0.0, 0.0, 0)
+                tail_zero_frames -= 1
+
+            time.sleep(period)
+
+    def set_sticks(self, lx: float, ly: float, rx: float, ry: float):
+        def _clamp(v):
+            try:
+                f = float(v)
+            except (TypeError, ValueError):
+                return 0.0
+            if math.isnan(f) or math.isinf(f):
+                return 0.0
+            return max(-1.0, min(1.0, f))
+
+        clx, cly, crx, cry = _clamp(lx), _clamp(ly), _clamp(rx), _clamp(ry)
+        with self._lock:
+            self._sticks = {"lx": clx, "ly": cly, "rx": crx, "ry": cry}
+            if any(abs(v) > 1e-3 for v in (clx, cly, crx, cry)):
+                self._sticks_updated_at = time.monotonic()
+            else:
+                self._sticks_updated_at = 0.0
+
+    def zero_sticks(self):
+        with self._lock:
+            self._sticks = {"lx": 0.0, "ly": 0.0, "rx": 0.0, "ry": 0.0}
+            self._sticks_updated_at = 0.0
+
+    def set_raw_keys(self, key_names):
+        cleaned = [str(k).upper() for k in (key_names or []) if str(k).upper() in RC_KEY_BITS]
+        mask = _keys_to_mask(cleaned)
+        with self._lock:
+            self._raw_keys = mask
+            self._raw_key_names = cleaned
+            self._raw_keys_updated_at = time.monotonic() if mask != 0 else 0.0
+        return cleaned, mask
+
+    def cancel_active(self):
+        with self._lock:
+            self._seq_id += 1
+            self._seq_cancel.set()
+            self._seq_keys = 0
+            self._active_command = None
+        return True
+
+    def trigger_estop(self):
+        """Immediately cancel holds, zero sticks, send L2+B on RC, and call LocoClient.Damp()."""
+        self.zero_sticks()
+        self.set_raw_keys([])
+        result = self.trigger_command("damping", transport="rc")
+        if not SIMULATE_MODE:
+            def _rpc_damp():
+                loco = self._ensure_loco_client()
+                if loco is not None:
+                    try:
+                        loco.Damp()
+                    except Exception as exc:
+                        print(f"[RemoteControl] RPC Damp warning: {exc}")
+
+            Thread(target=_rpc_damp, daemon=True).start()
+        return result
+
+    def trigger_command(self, cmd_id: str, transport: str = "rc"):
+        spec = RC_COMMANDS.get(cmd_id)
+        if spec is None:
+            return {"ok": False, "error": f"Unknown RC command: {cmd_id}"}
+
+        # Optional direct SDK RPC transport for supported commands
+        if transport == "sdk":
+            if "arm_action_id" in spec:
+                action_id = spec["arm_action_id"]
+                if SIMULATE_MODE:
+                    with self._lock:
+                        self._last_command = {
+                            "id": cmd_id,
+                            "label": spec["label"],
+                            "combo": f"SDK Arm #{action_id}",
+                            "transport": "sdk",
+                            "status": "ok (simulated)",
+                            "timestamp": time.time(),
+                        }
+                    return {"ok": True, "command": cmd_id, "transport": "sdk", "simulated": True}
+                arm = self._ensure_arm_client()
+                if arm is None:
+                    return {"ok": False, "error": "G1ArmActionClient unavailable"}
+                try:
+                    code = arm.ExecuteAction(action_id)
+                except Exception as exc:
+                    return {"ok": False, "error": f"ArmAction RPC error: {exc}"}
+                with self._lock:
+                    self._last_command = {
+                        "id": cmd_id,
+                        "label": spec["label"],
+                        "combo": f"SDK Arm #{action_id}",
+                        "transport": "sdk",
+                        "status": "ok" if code == 0 else f"code {code}",
+                        "timestamp": time.time(),
+                    }
+                return {"ok": code == 0, "command": cmd_id, "transport": "sdk", "code": code}
+
+            if "loco_rpc" in spec:
+                rpc_name = spec["loco_rpc"]
+                if SIMULATE_MODE:
+                    with self._lock:
+                        self._last_command = {
+                            "id": cmd_id,
+                            "label": spec["label"],
+                            "combo": f"SDK Loco.{rpc_name}()",
+                            "transport": "sdk",
+                            "status": "ok (simulated)",
+                            "timestamp": time.time(),
+                        }
+                    return {"ok": True, "command": cmd_id, "transport": "sdk", "simulated": True}
+                loco = self._ensure_loco_client()
+                if loco is None:
+                    return {"ok": False, "error": "LocoClient unavailable"}
+                try:
+                    if rpc_name == "damp":
+                        code = loco.SetFsmId(1)
+                    elif rpc_name == "zero_torque":
+                        code = loco.SetFsmId(0)
+                    elif rpc_name == "stand_up":
+                        code = loco.SetFsmId(4)
+                    else:
+                        code = -1
+                except Exception as exc:
+                    return {"ok": False, "error": f"LocoClient RPC error: {exc}"}
+                with self._lock:
+                    self._last_command = {
+                        "id": cmd_id,
+                        "label": spec["label"],
+                        "combo": f"SDK Loco.{rpc_name}()",
+                        "transport": "sdk",
+                        "status": "ok" if code == 0 else f"code {code}",
+                        "timestamp": time.time(),
+                    }
+                return {"ok": code == 0, "command": cmd_id, "transport": "sdk", "code": code}
+
+        # Virtual RC sequence over rt/wirelesscontroller
+        keys = spec["keys"]
+        mode = spec["mode"]
+
+        # Build (mask, duration_sec) stages
+        stages = []
+        if mode == "double_click":
+            m = _keys_to_mask(keys)
+            # Two clicks with 200ms rising-edge spacing (Unitree double-click window is 300ms)
+            stages = [(m, 0.10), (0, 0.10), (m, 0.10), (0, 0.14)]
+        else:
+            hold_sec = 0.26
+            if mode == "long_2s":
+                hold_sec = 2.30
+            elif mode == "long_5s":
+                hold_sec = 5.30
+            if len(keys) >= 2:
+                # Lead with modifier(s) slightly before action key so rising-edge combo checks fire cleanly
+                mod_mask = _keys_to_mask(keys[:-1])
+                full_mask = _keys_to_mask(keys)
+                stages = [(mod_mask, 0.08), (full_mask, hold_sec), (0, 0.14)]
+            else:
+                full_mask = _keys_to_mask(keys)
+                stages = [(full_mask, hold_sec), (0, 0.14)]
+
+        total_dur = sum(d for _, d in stages)
+
+        with self._lock:
+            self._seq_id += 1
+            my_seq_id = self._seq_id
+            self._seq_cancel.set()
+            cancel_ev = Event()
+            self._seq_cancel = cancel_ev
+            self._active_command = {
+                "id": cmd_id,
+                "label": spec["label"],
+                "combo": spec["combo"],
+                "mode": mode,
+                "duration": round(total_dur, 2),
+                "elapsed": 0.0,
+                "progress": 0.0,
+                "started_at": time.time(),
+            }
+
+        def _runner():
+            t_start = time.monotonic()
+            cancelled = False
+            try:
+                for mask, dur in stages:
+                    stage_end = time.monotonic() + dur
+                    with self._lock:
+                        if self._seq_id != my_seq_id:
+                            cancelled = True
+                            break
+                        self._seq_keys = mask
+                    while time.monotonic() < stage_end:
+                        if cancel_ev.is_set():
+                            cancelled = True
+                            break
+                        elapsed = time.monotonic() - t_start
+                        with self._lock:
+                            if self._seq_id == my_seq_id and self._active_command is not None:
+                                self._active_command["elapsed"] = round(elapsed, 2)
+                                self._active_command["progress"] = round(min(1.0, elapsed / total_dur), 3)
+                        time.sleep(0.02)
+                    if cancelled:
+                        break
+            finally:
+                with self._lock:
+                    if self._seq_id == my_seq_id:
+                        self._seq_keys = 0
+                        self._active_command = None
+                        self._last_command = {
+                            "id": cmd_id,
+                            "label": spec["label"],
+                            "combo": spec["combo"],
+                            "transport": "rc (sim)" if SIMULATE_MODE else "rc",
+                            "status": "cancelled" if cancelled else "sent",
+                            "timestamp": time.time(),
+                        }
+
+        Thread(target=_runner, daemon=True, name=f"rc-cmd-{cmd_id}").start()
+        return {
+            "ok": True,
+            "command": cmd_id,
+            "label": spec["label"],
+            "combo": spec["combo"],
+            "mode": mode,
+            "duration": round(total_dur, 2),
+            "transport": "rc (sim)" if SIMULATE_MODE else "rc",
+        }
+
+    def get_status(self):
+        with self._lock:
+            return {
+                "available": True,
+                "simulate": SIMULATE_MODE,
+                "dds_publisher_ready": self._pub is not None,
+                "active_command": dict(self._active_command) if self._active_command else None,
+                "last_command": dict(self._last_command) if self._last_command else None,
+                "sticks": dict(self._sticks),
+                "raw_keys": list(self._raw_key_names),
+                "arm_action": dict(self._arm_action_state) if isinstance(self._arm_action_state, dict) else self._arm_action_state,
+            }
+
+
+# ---------------------------------------------------------------------------
+# BrainCo Revo2 Dexterous Hands (rt/brainco/{left,right}/{cmd,state})
+# ---------------------------------------------------------------------------
+BRAINCO_FINGER_NAMES = ["Thumb", "Thumb Aux", "Index", "Middle", "Ring", "Pinky"]
+
+BRAINCO_PRESETS = {
+    "open": {
+        "label": "Open",
+        "positions": [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+    },
+    "relaxed": {
+        "label": "Relaxed",
+        "positions": [0.25, 0.35, 0.30, 0.35, 0.40, 0.45],
+    },
+    "fist": {
+        "label": "Fist",
+        "positions": [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+        # Two-stage wrap so thumb closes outside fingers (matches test_brainco_hand_server)
+        "stages": [
+            [0.0, 0.90, 1.0, 1.0, 1.0, 1.0],
+            [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+        ],
+        "stage_delay": 0.32,
+    },
+    "pinch": {
+        "label": "Pinch",
+        "positions": [0.65, 0.85, 0.72, 0.0, 0.0, 0.0],
+    },
+    "point": {
+        "label": "Point",
+        "positions": [0.75, 0.85, 0.0, 1.0, 1.0, 1.0],
+    },
+    "peace": {
+        "label": "Peace (V)",
+        "positions": [0.75, 0.85, 0.0, 0.0, 1.0, 1.0],
+    },
+    "thumbs_up": {
+        "label": "Thumbs Up",
+        "positions": [0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
+    },
+    "ok": {
+        "label": "OK Sign",
+        "positions": [0.62, 0.85, 0.68, 0.0, 0.0, 0.0],
+    },
+    "grip": {
+        "label": "Handshake Grip",
+        "positions": [0.40, 0.60, 0.55, 0.60, 0.65, 0.65],
+    },
+}
+
+
+class BrainCoHandManager:
+    """DDS client and optional local process launcher for BrainCo Revo2 hands
+    backed by /home/unitree/brainco_hand_service."""
+
+    def __init__(self):
+        self._lock = Lock()
+        self._service_dir = os.environ.get("BRAINCO_SERVICE_DIR", "/home/unitree/brainco_hand_service")
+        self._proc = None
+        self._pubs = {"left": None, "right": None}
+        self._motor_cmds_cls = None
+        self._motor_cmd_ctor = None
+        self._hands = {
+            "left": {
+                "positions": [0.0] * 6,
+                "speeds": [0.0] * 6,
+                "currents": [0.0] * 6,
+                "target": [0.0] * 6,
+                "last_state_ts": 0.0,
+            },
+            "right": {
+                "positions": [0.0] * 6,
+                "speeds": [0.0] * 6,
+                "currents": [0.0] * 6,
+                "target": [0.0] * 6,
+                "last_state_ts": 0.0,
+            },
+        }
+        self._last_cmd = None
+        self._last_error = None
+        self._seq_id = {"left": 0, "right": 0}
+        self._cached_srv_running = False
+        self._cached_serial_ports = []
+        self._cached_probe_ts = 0.0
+
+    def init_dds(self):
+        """Initialize rt/brainco/{left,right}/{cmd,state} DDS channels."""
+        if SIMULATE_MODE:
+            return
+        try:
+            from unitree_sdk2py.core.channel import ChannelPublisher, ChannelSubscriber
+            from unitree_sdk2py.idl.default import unitree_go_msg_dds__MotorCmd_
+            from unitree_sdk2py.idl.unitree_go.msg.dds_ import MotorCmds_, MotorStates_
+
+            self._motor_cmds_cls = MotorCmds_
+            self._motor_cmd_ctor = unitree_go_msg_dds__MotorCmd_
+
+            for side in ("left", "right"):
+                pub = ChannelPublisher(f"rt/brainco/{side}/cmd", MotorCmds_)
+                pub.Init()
+                self._pubs[side] = pub
+                print(f"  Publisher : rt/brainco/{side}/cmd")
+
+                def _make_cb(hand_side):
+                    def _cb(msg):
+                        if not hasattr(msg, "states") or len(msg.states) < 6:
+                            return
+                        now = time.time()
+                        pos = [round(float(msg.states[i].q), 3) for i in range(6)]
+                        vel = [round(float(msg.states[i].dq), 3) for i in range(6)]
+                        cur = [round(float(msg.states[i].tau_est), 3) for i in range(6)]
+                        with self._lock:
+                            h = self._hands[hand_side]
+                            h["positions"] = pos
+                            h["speeds"] = vel
+                            h["currents"] = cur
+                            h["last_state_ts"] = now
+                    return _cb
+
+                sub = ChannelSubscriber(f"rt/brainco/{side}/state", MotorStates_)
+                sub.Init(_make_cb(side), 10)
+                _subscribers.append(sub)
+                print(f"  Subscribed: rt/brainco/{side}/state")
+        except Exception as exc:
+            print(f"[BrainCoHands] DDS init warning: {exc}")
+
+    def _detect_serial_ports(self):
+        ports = []
+        try:
+            for name in sorted(os.listdir("/dev")):
+                if name.startswith(("ttyUN", "ttyHAND", "ttyUSB")):
+                    ports.append(f"/dev/{name}")
+        except Exception:
+            pass
+        return ports
+
+    def _is_server_process_running(self):
+        with self._lock:
+            if self._proc is not None and self._proc.poll() is None:
+                return True
+        try:
+            res = subprocess.run(
+                ["pgrep", "-f", "brainco_hand_server"],
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                timeout=1.0,
+            )
+            return res.returncode == 0
+        except Exception:
+            return False
+
+    def start_service(self):
+        if SIMULATE_MODE:
+            return {"ok": True, "message": "Simulated BrainCo hands already active"}
+        if self._is_server_process_running():
+            return {"ok": True, "message": "brainco_hand_server is already running"}
+
+        bin_path = os.path.join(self._service_dir, "bin", "brainco_hand_server")
+        if not os.path.isfile(bin_path):
+            return {"ok": False, "error": f"Binary not found: {bin_path}"}
+
+        arch = platform.machine()
+        lib_dir = os.path.join(self._service_dir, "lib", arch)
+        env = os.environ.copy()
+        prev_ld = env.get("LD_LIBRARY_PATH", "")
+        env["LD_LIBRARY_PATH"] = f"{lib_dir}:{prev_ld}" if prev_ld else lib_dir
+
+        cmd = [bin_path]
+        if ACTIVE_INTERFACE:
+            cmd.extend(["-n", ACTIVE_INTERFACE])
+
+        try:
+            proc = subprocess.Popen(
+                cmd,
+                cwd=os.path.join(self._service_dir, "bin"),
+                env=env,
+                stdout=subprocess.DEVNULL,
+                stderr=subprocess.DEVNULL,
+                start_new_session=True,
+            )
+            with self._lock:
+                self._proc = proc
+                self._last_error = None
+            return {"ok": True, "pid": proc.pid, "message": f"Started brainco_hand_server (PID {proc.pid})"}
+        except Exception as exc:
+            with self._lock:
+                self._last_error = str(exc)
+            return {"ok": False, "error": f"Failed to start brainco_hand_server: {exc}"}
+
+    def stop_service(self):
+        if SIMULATE_MODE:
+            return {"ok": True, "message": "Simulation mode"}
+        stopped = False
+        with self._lock:
+            proc = self._proc
+            self._proc = None
+        if proc is not None and proc.poll() is None:
+            try:
+                proc.terminate()
+                proc.wait(timeout=2.0)
+                stopped = True
+            except Exception:
+                try:
+                    proc.kill()
+                    stopped = True
+                except Exception:
+                    pass
+        if not stopped:
+            try:
+                res = subprocess.run(["pkill", "-INT", "-f", "brainco_hand_server"], timeout=2.0)
+                stopped = res.returncode == 0
+            except Exception:
+                pass
+        return {"ok": True, "stopped": stopped}
+
+    def _publish_single(self, side: str, positions, speed: float):
+        clamped = [max(0.0, min(1.0, float(p))) for p in positions[:6]]
+        while len(clamped) < 6:
+            clamped.append(0.0)
+        spd = max(0.05, min(1.0, float(speed)))
+
+        with self._lock:
+            self._hands[side]["target"] = [round(x, 3) for x in clamped]
+            if SIMULATE_MODE:
+                self._hands[side]["positions"] = [round(x, 3) for x in clamped]
+                self._hands[side]["speeds"] = [round(spd, 2)] * 6
+                self._hands[side]["currents"] = [round(0.08 + 0.12 * x, 3) for x in clamped]
+                self._hands[side]["last_state_ts"] = time.time()
+                return True
+
+        pub = self._pubs.get(side)
+        if pub is None or self._motor_cmds_cls is None or self._motor_cmd_ctor is None:
+            return False
+
+        cmds = []
+        for i in range(6):
+            mc = self._motor_cmd_ctor()
+            mc.q = float(clamped[i])
+            mc.dq = float(spd)
+            cmds.append(mc)
+        msg = self._motor_cmds_cls(cmds=cmds)
+        # Publish 3 frames spaced 25ms apart for reliable volatile DDS delivery
+        for idx in range(3):
+            pub.Write(msg)
+            if idx < 2:
+                time.sleep(0.025)
+        return True
+
+    def send_command(self, side: str = "both", preset: str = None, positions=None, speed: float = 1.0):
+        side = str(side or "both").lower()
+        if side not in ("left", "right", "both"):
+            return {"ok": False, "error": f"Invalid hand side: {side}"}
+        sides = ["left", "right"] if side == "both" else [side]
+
+        stages = None
+        stage_delay = 0.0
+        label = "Custom"
+
+        if preset:
+            spec = BRAINCO_PRESETS.get(preset)
+            if spec is None:
+                return {"ok": False, "error": f"Unknown hand preset: {preset}"}
+            label = spec["label"]
+            if "stages" in spec:
+                stages = spec["stages"]
+                stage_delay = float(spec.get("stage_delay", 0.3))
+            else:
+                stages = [spec["positions"]]
+        elif positions is not None:
+            if not isinstance(positions, (list, tuple)) or len(positions) != 6:
+                return {"ok": False, "error": "positions must be a list of 6 floats in [0.0, 1.0]"}
+            stages = [[float(x) for x in positions]]
+        else:
+            return {"ok": False, "error": "Provide either 'preset' or 'positions'"}
+
+        try:
+            spd = max(0.05, min(1.0, float(speed)))
+        except (TypeError, ValueError):
+            spd = 1.0
+
+        seq_tokens = {}
+        with self._lock:
+            for s in sides:
+                self._seq_id[s] += 1
+                seq_tokens[s] = self._seq_id[s]
+            self._last_cmd = {
+                "side": side,
+                "label": label,
+                "preset": preset,
+                "positions": [round(max(0.0, min(1.0, float(x))), 3) for x in stages[-1]],
+                "speed": round(spd, 2),
+                "timestamp": time.time(),
+            }
+
+        def _worker():
+            for idx, stage_pos in enumerate(stages):
+                for s in sides:
+                    with self._lock:
+                        if self._seq_id[s] != seq_tokens[s]:
+                            return
+                    self._publish_single(s, stage_pos, spd)
+                if idx + 1 < len(stages) and stage_delay > 0:
+                    time.sleep(stage_delay)
+
+        Thread(target=_worker, daemon=True, name="brainco-hand-cmd").start()
+        return {
+            "ok": True,
+            "side": side,
+            "label": label,
+            "positions": stages[-1],
+            "speed": round(spd, 2),
+        }
+
+    def get_status(self, force_probe: bool = False):
+        now = time.time()
+        mono = time.monotonic()
+        if force_probe or (mono - self._cached_probe_ts) >= 2.5:
+            self._cached_serial_ports = self._detect_serial_ports()
+            self._cached_srv_running = True if SIMULATE_MODE else self._is_server_process_running()
+            self._cached_probe_ts = mono
+        serial_ports = list(self._cached_serial_ports)
+        srv_running = self._cached_srv_running
+        with self._lock:
+            hands_out = {}
+            for side in ("left", "right"):
+                h = self._hands[side]
+                age = round(now - h["last_state_ts"], 2) if h["last_state_ts"] > 0 else None
+                connected = True if SIMULATE_MODE else (age is not None and age < 2.5)
+                hands_out[side] = {
+                    "connected": connected,
+                    "age": age,
+                    "positions": list(h["positions"]),
+                    "speeds": list(h["speeds"]),
+                    "currents": list(h["currents"]),
+                    "target": list(h["target"]),
+                }
+            return {
+                "service_running": srv_running,
+                "service_binary_exists": os.path.isfile(os.path.join(self._service_dir, "bin", "brainco_hand_server")),
+                "serial_ports": serial_ports,
+                "finger_names": BRAINCO_FINGER_NAMES,
+                "left": hands_out["left"],
+                "right": hands_out["right"],
+                "last_command": dict(self._last_cmd) if self._last_cmd else None,
+                "error": self._last_error,
+            }
+
+
+remote_manager = RemoteControlManager()
+hand_manager = BrainCoHandManager()
 
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY", secrets.token_hex(16))
@@ -678,6 +1693,9 @@ def init_robot_subscribers(network_interface=None):
             _subscribers.append(imu_sub)
             print("  Subscribed: rt/lf/secondary_imu")
 
+        remote_manager.init_dds()
+        hand_manager.init_dds()
+
 
 def mode_and_host_poll_loop():
     """Background thread polling PC2 host metrics and H2 MotionSwitcher/Loco FSM."""
@@ -889,6 +1907,8 @@ def _build_status_payload():
     robot_status["dds_hz"] = round(_current_dds_hz, 1)
     robot_status["lowstate_age"] = age
     robot_status["interface"] = ACTIVE_INTERFACE
+    robot_status["remote"] = remote_manager.get_status()
+    robot_status["hands"] = hand_manager.get_status()
 
     return {
         "temperatures": motor_data["temperatures"],
@@ -1032,6 +2052,130 @@ def camera_info():
     return jsonify(camera_manager.get_info())
 
 
+# --- Remote Control & BrainCo Hand API Endpoints ---
+@app.route("/api/remote/status")
+def remote_status():
+    """Return current virtual RC state, command catalog, and BrainCo hand telemetry."""
+    return jsonify(
+        {
+            "remote": remote_manager.get_status(),
+            "hands": hand_manager.get_status(force_probe=True),
+            "commands": RC_COMMANDS,
+            "hand_presets": {
+                k: {"label": v["label"], "positions": v["positions"]}
+                for k, v in BRAINCO_PRESETS.items()
+            },
+            "finger_names": BRAINCO_FINGER_NAMES,
+        }
+    )
+
+
+@app.route("/api/remote/command", methods=["POST"])
+def remote_command():
+    """Trigger a Unitree H2 RC controller command (short, 2s/5s long press, or double click)."""
+    body = request.get_json(silent=True) or {}
+    cmd_id = body.get("command")
+    transport = str(body.get("transport", "rc")).lower()
+    if not cmd_id:
+        return jsonify({"ok": False, "error": "Missing 'command' field"}), 400
+    res = remote_manager.trigger_command(cmd_id, transport=transport)
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route("/api/remote/estop", methods=["POST"])
+def remote_estop():
+    """Immediate Emergency Damping (cancels active holds, zeros sticks, sends L2+B + LocoClient.Damp)."""
+    res = remote_manager.trigger_estop()
+    return jsonify(res), (200 if res.get("ok") else 500)
+
+
+@app.route("/api/remote/cancel", methods=["POST"])
+def remote_cancel():
+    """Cancel any in-progress long-press sequence and release RC buttons."""
+    remote_manager.cancel_active()
+    remote_manager.set_raw_keys([])
+    return jsonify({"ok": True})
+
+
+@app.route("/api/remote/sticks", methods=["POST"])
+def remote_sticks():
+    """Update virtual RC joystick axes (lx, ly, rx, ry in [-1, 1])."""
+    body = request.get_json(silent=True) or {}
+    remote_manager.set_sticks(
+        body.get("lx", 0.0),
+        body.get("ly", 0.0),
+        body.get("rx", 0.0),
+        body.get("ry", 0.0),
+    )
+    return jsonify({"ok": True, "sticks": remote_manager.get_status()["sticks"]})
+
+
+@app.route("/api/remote/raw", methods=["POST"])
+def remote_raw():
+    """Set raw held RC button keys (list of button names from RC_KEY_BITS)."""
+    body = request.get_json(silent=True) or {}
+    keys = body.get("keys", [])
+    cleaned, mask = remote_manager.set_raw_keys(keys)
+    return jsonify({"ok": True, "keys": cleaned, "mask": mask})
+
+
+@app.route("/api/hands/command", methods=["POST"])
+def hands_command():
+    """Send preset or custom 6-finger position command to BrainCo hands."""
+    body = request.get_json(silent=True) or {}
+    res = hand_manager.send_command(
+        side=body.get("side", "both"),
+        preset=body.get("preset"),
+        positions=body.get("positions"),
+        speed=body.get("speed", 1.0),
+    )
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route("/api/hands/service", methods=["POST"])
+def hands_service():
+    """Start or stop the local brainco_hand_server bridge process."""
+    body = request.get_json(silent=True) or {}
+    action = str(body.get("action", "")).lower()
+    if action == "start":
+        res = hand_manager.start_service()
+    elif action == "stop":
+        res = hand_manager.stop_service()
+    else:
+        return jsonify({"ok": False, "error": "action must be 'start' or 'stop'"}), 400
+    # Force-refresh cached probe status on next read
+    hand_manager.get_status(force_probe=True)
+    return jsonify(res), (200 if res.get("ok") else 500)
+
+
+@socketio.on("rc_sticks")
+def handle_ws_rc_sticks(data):
+    """Low-latency WebSocket joystick update."""
+    if not isinstance(data, dict):
+        return
+    remote_manager.set_sticks(
+        data.get("lx", 0.0),
+        data.get("ly", 0.0),
+        data.get("rx", 0.0),
+        data.get("ry", 0.0),
+    )
+
+
+@socketio.on("rc_raw")
+def handle_ws_rc_raw(data):
+    """Low-latency WebSocket raw button press/release."""
+    if not isinstance(data, dict):
+        return
+    remote_manager.set_raw_keys(data.get("keys", []))
+
+
+@socketio.on("disconnect")
+def handle_ws_disconnect():
+    """Safety fail-safe: zero sticks & raw keys if a client disconnects."""
+    remote_manager.zero_sticks()
+    remote_manager.set_raw_keys([])
+
+
 @app.route("/health")
 def health():
     """Lightweight health check endpoint."""
@@ -1109,6 +2253,7 @@ def main():
             print(f"Error initializing DDS subscribers on {iface}: {exc}")
             print("Starting web server anyway (waiting for robot connection).")
 
+    remote_manager.start()
     Thread(target=mode_and_host_poll_loop, daemon=True).start()
     Thread(target=broadcast_loop, daemon=True).start()
 

@@ -762,6 +762,506 @@
             font-size: 0.72rem;
             color: var(--muted);
         }
+
+        /* Remote Control Trigger Pill */
+        .rc-trigger-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            background: rgba(129, 140, 248, 0.18);
+            border: 1px solid rgba(129, 140, 248, 0.5);
+            color: #e0e7ff;
+            cursor: pointer;
+            transition: all 0.18s ease;
+        }
+
+        .rc-trigger-btn:hover {
+            background: rgba(129, 140, 248, 0.3);
+            border-color: rgba(129, 140, 248, 0.85);
+            transform: translateY(-1px);
+        }
+
+        .rc-trigger-btn.active {
+            background: rgba(16, 185, 129, 0.22);
+            border-color: rgba(16, 185, 129, 0.65);
+            color: #a7f3d0;
+        }
+
+        /* Floating Draggable Remote Control Pop-up */
+        .remote-popup {
+            position: fixed;
+            top: 78px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 600px;
+            min-width: 390px;
+            max-width: 95vw;
+            max-height: 84vh;
+            z-index: 310;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            resize: both;
+            border: 1px solid rgba(129, 140, 248, 0.45);
+            box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72);
+        }
+
+        .remote-popup.visible {
+            display: flex;
+        }
+
+        .rc-header {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            padding: 9px 12px;
+            background: rgba(15, 23, 42, 0.94);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            cursor: move;
+            flex-shrink: 0;
+        }
+
+        .rc-estop-btn {
+            padding: 4px 10px;
+            font-size: 0.73rem;
+            font-weight: 800;
+            letter-spacing: 0.04em;
+            border-radius: 6px;
+            background: rgba(239, 68, 68, 0.88);
+            border: 1px solid rgba(254, 202, 202, 0.65);
+            color: #ffffff;
+            cursor: pointer;
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
+            transition: all 0.15s ease;
+            white-space: nowrap;
+        }
+
+        .rc-estop-btn:hover {
+            background: #dc2626;
+            transform: scale(1.03);
+        }
+
+        .rc-status-bar {
+            display: flex;
+            align-items: center;
+            justify-content: space-between;
+            gap: 10px;
+            padding: 6px 12px;
+            background: rgba(15, 23, 42, 0.72);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
+            font-size: 0.74rem;
+            flex-shrink: 0;
+        }
+
+        .rc-progress-wrap {
+            flex: 1;
+            display: flex;
+            align-items: center;
+            gap: 8px;
+            min-width: 0;
+        }
+
+        .rc-progress-track {
+            width: 96px;
+            height: 6px;
+            background: rgba(148, 163, 184, 0.2);
+            border-radius: 999px;
+            overflow: hidden;
+            flex-shrink: 0;
+            display: none;
+        }
+
+        .rc-progress-track.active {
+            display: block;
+        }
+
+        .rc-progress-fill {
+            height: 100%;
+            width: 0%;
+            background: linear-gradient(90deg, #38bdf8, #818cf8);
+            transition: width 0.08s linear;
+        }
+
+        .rc-tabs {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 4px;
+            padding: 7px 10px;
+            background: rgba(15, 23, 42, 0.82);
+            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
+            flex-shrink: 0;
+        }
+
+        .rc-tab {
+            padding: 6px 8px;
+            font-size: 0.76rem;
+            font-weight: 600;
+            border-radius: 7px;
+            background: rgba(30, 41, 59, 0.55);
+            border: 1px solid rgba(148, 163, 184, 0.18);
+            color: var(--muted);
+            cursor: pointer;
+            transition: all 0.15s ease;
+            text-align: center;
+            white-space: nowrap;
+        }
+
+        .rc-tab:hover {
+            color: var(--text);
+            border-color: rgba(129, 140, 248, 0.45);
+        }
+
+        .rc-tab.active {
+            background: rgba(129, 140, 248, 0.26);
+            border-color: rgba(129, 140, 248, 0.72);
+            color: #ffffff;
+        }
+
+        .rc-content {
+            padding: 10px 12px 12px;
+            overflow-y: auto;
+            flex: 1;
+            min-height: 0;
+            background: rgba(11, 14, 23, 0.78);
+        }
+
+        .rc-content::-webkit-scrollbar {
+            width: 5px;
+        }
+
+        .rc-content::-webkit-scrollbar-thumb {
+            background: rgba(148, 163, 184, 0.3);
+            border-radius: 3px;
+        }
+
+        .rc-pane {
+            display: none;
+            flex-direction: column;
+            gap: 10px;
+        }
+
+        .rc-pane.active {
+            display: flex;
+        }
+
+        .rc-section {
+            background: rgba(20, 28, 48, 0.68);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            border-radius: 10px;
+            padding: 9px 10px;
+        }
+
+        .rc-section-head {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            gap: 8px;
+            margin-bottom: 8px;
+        }
+
+        .rc-section-title {
+            font-size: 0.73rem;
+            font-weight: 700;
+            text-transform: uppercase;
+            letter-spacing: 0.06em;
+            color: #cbd5e1;
+        }
+
+        .rc-section-hint {
+            font-size: 0.69rem;
+            color: var(--muted);
+        }
+
+        .rc-grid-2 {
+            display: grid;
+            grid-template-columns: repeat(2, 1fr);
+            gap: 6px;
+        }
+
+        .rc-grid-3 {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+
+        .rc-grid-4 {
+            display: grid;
+            grid-template-columns: repeat(4, 1fr);
+            gap: 6px;
+        }
+
+        .rc-cmd-btn {
+            display: flex;
+            flex-direction: column;
+            align-items: flex-start;
+            justify-content: center;
+            gap: 2px;
+            padding: 7px 9px;
+            border-radius: 8px;
+            background: rgba(30, 41, 59, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.22);
+            color: #f1f5f9;
+            cursor: pointer;
+            transition: all 0.14s ease;
+            text-align: left;
+            min-height: 44px;
+        }
+
+        .rc-cmd-btn:hover {
+            background: rgba(56, 189, 248, 0.2);
+            border-color: rgba(56, 189, 248, 0.58);
+            transform: translateY(-1px);
+        }
+
+        .rc-cmd-btn:active,
+        .rc-cmd-btn.firing {
+            background: rgba(56, 189, 248, 0.34);
+            border-color: #38bdf8;
+            transform: translateY(0);
+        }
+
+        .rc-cmd-btn.warn {
+            border-color: rgba(245, 158, 11, 0.45);
+            background: rgba(245, 158, 11, 0.12);
+        }
+
+        .rc-cmd-btn.warn:hover {
+            background: rgba(245, 158, 11, 0.24);
+            border-color: rgba(245, 158, 11, 0.8);
+        }
+
+        .rc-cmd-btn.danger {
+            border-color: rgba(239, 68, 68, 0.52);
+            background: rgba(239, 68, 68, 0.16);
+        }
+
+        .rc-cmd-btn.danger:hover {
+            background: rgba(239, 68, 68, 0.32);
+            border-color: rgba(239, 68, 68, 0.85);
+        }
+
+        .rc-cmd-btn.indigo {
+            border-color: rgba(129, 140, 248, 0.45);
+            background: rgba(129, 140, 248, 0.14);
+        }
+
+        .rc-cmd-btn.indigo:hover {
+            background: rgba(129, 140, 248, 0.28);
+            border-color: rgba(129, 140, 248, 0.82);
+        }
+
+        .rc-cmd-btn.armed {
+            border-color: #f59e0b !important;
+            background: rgba(245, 158, 11, 0.32) !important;
+            box-shadow: 0 0 10px rgba(245, 158, 11, 0.4);
+        }
+
+        .rc-cmd-lbl {
+            font-size: 0.77rem;
+            font-weight: 600;
+            line-height: 1.2;
+        }
+
+        .rc-cmd-combo {
+            font-size: 0.67rem;
+            color: #94a3b8;
+            display: flex;
+            align-items: center;
+            gap: 4px;
+            width: 100%;
+            justify-content: space-between;
+        }
+
+        .rc-tag-short { color: #7dd3fc; }
+        .rc-tag-long { color: #fbbf24; }
+
+        .rc-tips-details {
+            font-size: 0.72rem;
+            color: var(--muted);
+            line-height: 1.48;
+        }
+
+        .rc-tips-details summary {
+            cursor: pointer;
+            font-weight: 600;
+            color: #cbd5e1;
+            outline: none;
+        }
+
+        .rc-tips-details ul {
+            margin: 6px 0 0 16px;
+            display: flex;
+            flex-direction: column;
+            gap: 3px;
+        }
+
+        /* Virtual Dual Joysticks */
+        .sticks-row {
+            display: flex;
+            justify-content: space-around;
+            align-items: center;
+            gap: 14px;
+            flex-wrap: wrap;
+            padding: 6px 0;
+        }
+
+        .stick-box {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            gap: 6px;
+        }
+
+        .stick-pad {
+            position: relative;
+            width: 132px;
+            height: 132px;
+            border-radius: 50%;
+            background: radial-gradient(circle at center, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 75%);
+            border: 1.5px solid rgba(56, 189, 248, 0.35);
+            touch-action: none;
+            cursor: grab;
+        }
+
+        .stick-pad::before,
+        .stick-pad::after {
+            content: '';
+            position: absolute;
+            background: rgba(148, 163, 184, 0.16);
+            pointer-events: none;
+        }
+
+        .stick-pad::before {
+            left: 50%;
+            top: 10px;
+            bottom: 10px;
+            width: 1px;
+        }
+
+        .stick-pad::after {
+            top: 50%;
+            left: 10px;
+            right: 10px;
+            height: 1px;
+        }
+
+        .stick-knob {
+            position: absolute;
+            left: 50%;
+            top: 50%;
+            width: 42px;
+            height: 42px;
+            margin-left: -21px;
+            margin-top: -21px;
+            border-radius: 50%;
+            background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
+            border: 2px solid rgba(224, 242, 254, 0.85);
+            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.5);
+            pointer-events: none;
+        }
+
+        .stick-meta {
+            font-size: 0.71rem;
+            color: var(--muted);
+            text-align: center;
+        }
+
+        /* Raw Gamepad Buttons */
+        .raw-pad-grid {
+            display: flex;
+            flex-wrap: wrap;
+            gap: 5px;
+        }
+
+        .raw-key-btn {
+            padding: 5px 9px;
+            font-size: 0.72rem;
+            font-weight: 700;
+            border-radius: 6px;
+            background: rgba(30, 41, 59, 0.78);
+            border: 1px solid rgba(148, 163, 184, 0.25);
+            color: #e2e8f0;
+            cursor: pointer;
+            user-select: none;
+            touch-action: none;
+        }
+
+        .raw-key-btn.held,
+        .raw-key-btn.latched {
+            background: rgba(56, 189, 248, 0.35);
+            border-color: #38bdf8;
+            color: #ffffff;
+        }
+
+        /* BrainCo Hands Controls */
+        .hand-status-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+        }
+
+        .hand-pill-group {
+            display: flex;
+            align-items: center;
+            gap: 6px;
+            flex-wrap: wrap;
+        }
+
+        .seg-group {
+            display: inline-flex;
+            border-radius: 7px;
+            overflow: hidden;
+            border: 1px solid rgba(148, 163, 184, 0.25);
+        }
+
+        .seg-btn {
+            padding: 4px 10px;
+            font-size: 0.74rem;
+            font-weight: 600;
+            background: rgba(30, 41, 59, 0.65);
+            border: none;
+            color: var(--muted);
+            cursor: pointer;
+        }
+
+        .seg-btn.active {
+            background: rgba(56, 189, 248, 0.32);
+            color: #ffffff;
+        }
+
+        .finger-row {
+            display: grid;
+            grid-template-columns: 76px 1fr 42px 96px;
+            align-items: center;
+            gap: 8px;
+            padding: 4px 0;
+            font-size: 0.74rem;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.08);
+        }
+
+        .finger-row:last-child {
+            border-bottom: none;
+        }
+
+        .finger-slider {
+            width: 100%;
+            accent-color: #38bdf8;
+            cursor: pointer;
+        }
+
+        .finger-live {
+            font-size: 0.68rem;
+            color: var(--muted);
+            text-align: right;
+            white-space: nowrap;
+        }
     </style>
 </head>
 
@@ -799,6 +1299,10 @@
             <div class="pill" id="faultPill">
                 <span id="faultHeaderText">Motors: --</span>
             </div>
+            <button class="rc-trigger-btn" id="remoteToggleBtn" title="Toggle H2 Remote Control & BrainCo Hands (Shortcut: R)">
+                <span class="dot" id="rcBtnDot" style="background:#818cf8;"></span>
+                <span>Remote Control</span>
+            </button>
             <button class="cam-btn" id="cameraToggleBtn" title="Toggle Live Head Camera Feed (Shortcut: C)">
                 <span class="dot" id="camBtnDot" style="background:#38bdf8;"></span>
                 <span>Camera Feed</span>
@@ -838,6 +1342,394 @@
         <div class="cam-footer mono">
             <span id="camFooterLeft">Source: videohub (VideoClient)</span>
             <span id="camFooterRight">Drag title bar · Resize corner · Press C to toggle</span>
+        </div>
+    </div>
+
+    <!-- Floating Remote Control & BrainCo Hands Pop-up -->
+    <div class="remote-popup glass" id="remotePopup" role="dialog" aria-label="Unitree H2 Remote Control">
+        <div class="rc-header" id="remoteDragHandle">
+            <div class="cam-title-group">
+                <span class="dot ok" id="rcLiveDot"></span>
+                <span class="cam-title">H2 Remote Control</span>
+                <span class="cam-meta mono" id="rcModeBadge">--</span>
+                <span class="badge mono" id="rcArmBadge" style="display:none;">Arm</span>
+            </div>
+            <div class="cam-actions">
+                <button class="rc-estop-btn" id="rcEstopBtn" title="Immediate Damping: L2+B + LocoClient.Damp()">E-STOP DAMP</button>
+                <button class="close-btn" id="rcCloseBtn" title="Close Remote Control (Esc)">×</button>
+            </div>
+        </div>
+
+        <div class="rc-status-bar mono">
+            <div class="rc-progress-wrap">
+                <span id="rcStatusText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Ready — idle (no RC packets sent)</span>
+                <div class="rc-progress-track" id="rcProgressTrack">
+                    <div class="rc-progress-fill" id="rcProgressFill"></div>
+                </div>
+            </div>
+            <button class="cam-mini-btn" id="rcCancelBtn" style="display:none;">Cancel</button>
+        </div>
+
+        <div class="rc-tabs" id="rcTabs">
+            <button class="rc-tab active" data-tab="modes">Modes &amp; Motion</button>
+            <button class="rc-tab" data-tab="actions">Actions &amp; Dance</button>
+            <button class="rc-tab" data-tab="drive">Drive / Pad</button>
+            <button class="rc-tab" data-tab="hands">BrainCo Hands</button>
+        </div>
+
+        <div class="rc-content">
+            <!-- TAB 1: Modes & Motion Control Switching -->
+            <div class="rc-pane active" data-pane="modes">
+                <div class="rc-section">
+                    <div class="rc-section-head">
+                        <span class="rc-section-title">Mode (H2)</span>
+                        <span class="rc-section-hint mono">★ Short press · Hold 5s for Damp Protect</span>
+                    </div>
+                    <div class="rc-grid-2">
+                        <button class="rc-cmd-btn warn" data-cmd="zero_moment" data-confirm="true">
+                            <span class="rc-cmd-lbl">Zero Moment</span>
+                            <span class="rc-cmd-combo mono"><span>L2 + Y</span><span class="rc-tag-short">★ Confirm</span></span>
+                        </button>
+                        <button class="rc-cmd-btn danger" data-cmd="damping">
+                            <span class="rc-cmd-lbl">① Damping</span>
+                            <span class="rc-cmd-combo mono"><span>L2 + B</span><span class="rc-tag-short">★ Instant</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="locked_standing">
+                            <span class="rc-cmd-lbl">② Locked Standing</span>
+                            <span class="rc-cmd-combo mono"><span>L2 + Up</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="lie_stand">
+                            <span class="rc-cmd-lbl">③ Lie &lt;-&gt; Stand</span>
+                            <span class="rc-cmd-combo mono"><span>L2 + X</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                    </div>
+                    <div style="margin-top:6px;">
+                        <button class="rc-cmd-btn danger" data-cmd="damping_protect" style="width:100%;">
+                            <span class="rc-cmd-lbl">① Damping Protection (Long-Press 5s)</span>
+                            <span class="rc-cmd-combo mono"><span>L2 + B (Hold 5s · Note II)</span><span class="rc-tag-long">▲ 5s</span></span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="rc-section">
+                    <div class="rc-section-head">
+                        <span class="rc-section-title">Motion Control Switching</span>
+                        <span class="rc-section-hint mono">▲ Auto-holds 2s</span>
+                    </div>
+                    <div class="rc-grid-3">
+                        <button class="rc-cmd-btn indigo" data-cmd="running_mode">
+                            <span class="rc-cmd-lbl">⑤ Running Mode</span>
+                            <span class="rc-cmd-combo mono"><span>R2 + A</span><span class="rc-tag-long">▲ 2s</span></span>
+                        </button>
+                        <button class="rc-cmd-btn indigo" data-cmd="regular_mode">
+                            <span class="rc-cmd-lbl">⑥ Regular Mode</span>
+                            <span class="rc-cmd-combo mono"><span>R1 + Y</span><span class="rc-tag-long">▲ 2s</span></span>
+                        </button>
+                        <button class="rc-cmd-btn indigo" data-cmd="dance_mode">
+                            <span class="rc-cmd-lbl">⑦ Dance Mode</span>
+                            <span class="rc-cmd-combo mono"><span>R1 + B</span><span class="rc-tag-long">▲ 2s</span></span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="rc-section">
+                    <div class="rc-section-head">
+                        <span class="rc-section-title">④ Box Out / In</span>
+                        <span class="rc-section-hint mono">1) L1+Up/Down ▲ 2s · 2-3) 2× START / SELECT ★</span>
+                    </div>
+                    <div class="rc-grid-4">
+                        <button class="rc-cmd-btn" data-cmd="box_out">
+                            <span class="rc-cmd-lbl">Box Out</span>
+                            <span class="rc-cmd-combo mono"><span>L1 + Up</span><span class="rc-tag-long">▲</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="box_in">
+                            <span class="rc-cmd-lbl">Box In</span>
+                            <span class="rc-cmd-combo mono"><span>L1 + Dn</span><span class="rc-tag-long">▲</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="box_prev">
+                            <span class="rc-cmd-lbl">Previous</span>
+                            <span class="rc-cmd-combo mono"><span>2× START</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="box_next">
+                            <span class="rc-cmd-lbl">Next</span>
+                            <span class="rc-cmd-combo mono"><span>2× SEL</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="rc-section">
+                    <details class="rc-tips-details">
+                        <summary>Unitree H2 RC Quick Reference &amp; Startup Flows (Notes I–VIII)</summary>
+                        <ul>
+                            <li><b>I.</b> ★ single short press; ▲ long press for 2s (timed automatically).</li>
+                            <li><b>II.</b> In motion control mode, long-pressing ① (L2+B) for 5s enters damping protection.</li>
+                            <li><b>III. Hang &amp; turn on:</b> Turn On → ① → ② → ⑤ → Demo → Hang → ① → Turn off. (② &amp; ⑤ require manual assistance.)</li>
+                            <li><b>IV. Lie down &amp; turn on:</b> Turn On → ① → ③ → Demo → ③ → Turn off.</li>
+                            <li><b>V. Box &amp; turn on:</b> Turn On → ① → ④ → Demo → ⑤ → ④ → Turn off. (L1+Up: Box Out; L1+Down: Box In.)</li>
+                            <li><b>VI.</b> Interactional motions run in <b>Regular Mode</b>; Dance movements run in <b>Dance Mode</b>.</li>
+                            <li><b>VII.</b> Double-click <b>START</b> to emergency-stop during Dance.</li>
+                            <li><b>VIII.</b> Double-click <b>Down</b> to emergency-stop during Interactional motions.</li>
+                        </ul>
+                    </details>
+                </div>
+            </div>
+
+            <!-- TAB 2: Interactional & Dance Movements -->
+            <div class="rc-pane" data-pane="actions">
+                <div class="rc-section">
+                    <div class="rc-section-head">
+                        <span class="rc-section-title">Interactional (Regular Mode)</span>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            <span class="rc-section-hint">Transport</span>
+                            <select id="rcTransportSelect" title="Virtual RC publishes rt/wirelesscontroller; Direct SDK calls G1ArmActionClient/LocoClient RPC">
+                                <option value="rc" selected>Virtual RC (DDS)</option>
+                                <option value="sdk">Direct SDK RPC</option>
+                            </select>
+                        </div>
+                    </div>
+                    <div class="rc-grid-3">
+                        <button class="rc-cmd-btn" data-cmd="handshake">
+                            <span class="rc-cmd-lbl">Handshake</span>
+                            <span class="rc-cmd-combo mono"><span>SEL + A</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="wave_hand">
+                            <span class="rc-cmd-lbl">Wave Hand</span>
+                            <span class="rc-cmd-combo mono"><span>SEL + Y</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="reject">
+                            <span class="rc-cmd-lbl">Reject</span>
+                            <span class="rc-cmd-combo mono"><span>SEL + X</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="face_wave">
+                            <span class="rc-cmd-lbl">Face Wave</span>
+                            <span class="rc-cmd-combo mono"><span>2× Y</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="right_kiss">
+                            <span class="rc-cmd-lbl">Right Kiss</span>
+                            <span class="rc-cmd-combo mono"><span>2× X</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="clap">
+                            <span class="rc-cmd-lbl">Clap</span>
+                            <span class="rc-cmd-combo mono"><span>2× A</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="right_raise">
+                            <span class="rc-cmd-lbl">Right Raise</span>
+                            <span class="rc-cmd-combo mono"><span>2× B</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="flex_left">
+                            <span class="rc-cmd-lbl">Flex Left</span>
+                            <span class="rc-cmd-combo mono"><span>2× Left</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn" data-cmd="flex_right">
+                            <span class="rc-cmd-lbl">Flex Right</span>
+                            <span class="rc-cmd-combo mono"><span>2× Right</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                    </div>
+                    <div class="rc-grid-2" style="margin-top:6px;">
+                        <button class="rc-cmd-btn danger" data-cmd="release">
+                            <span class="rc-cmd-lbl">Release / Stop Interactive</span>
+                            <span class="rc-cmd-combo mono"><span>2× Down (Note VIII)</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn indigo" data-cmd="stepping_standing">
+                            <span class="rc-cmd-lbl">Stepping / Standing</span>
+                            <span class="rc-cmd-combo mono"><span>START</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="rc-section">
+                    <div class="rc-section-head">
+                        <span class="rc-section-title">Dance Movements (Dance Mode)</span>
+                        <span class="rc-section-hint mono">Parentheses = clearance required</span>
+                    </div>
+                    <div class="rc-grid-2">
+                        <button class="rc-cmd-btn warn" data-cmd="dance_1">
+                            <span class="rc-cmd-lbl">Dance 1 (↓ 0.6m)</span>
+                            <span class="rc-cmd-combo mono"><span>R1 + Up</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn warn" data-cmd="dance_2">
+                            <span class="rc-cmd-lbl">Dance 2 (←0.6m, ↑1m)</span>
+                            <span class="rc-cmd-combo mono"><span>R1 + Down</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn warn" data-cmd="dance_3">
+                            <span class="rc-cmd-lbl">Dance 3 (→1.6m, ↓0.6m)</span>
+                            <span class="rc-cmd-combo mono"><span>R1 + Left</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                        <button class="rc-cmd-btn warn" data-cmd="dance_4">
+                            <span class="rc-cmd-lbl">Dance 4 (↑0.5, ↓1.2, →1.8m)</span>
+                            <span class="rc-cmd-combo mono"><span>R1 + Right</span><span class="rc-tag-short">★</span></span>
+                        </button>
+                    </div>
+                    <div style="margin-top:6px;">
+                        <button class="rc-cmd-btn danger" data-cmd="dance_estop" style="width:100%;">
+                            <span class="rc-cmd-lbl">Dance Emergency Stop</span>
+                            <span class="rc-cmd-combo mono"><span>2× START (Note VII)</span><span class="rc-tag-short">★ STOP</span></span>
+                        </button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 3: Virtual Joysticks & Raw RC Pad -->
+            <div class="rc-pane" data-pane="drive">
+                <div class="rc-section">
+                    <div class="rc-section-head">
+                        <span class="rc-section-title">Virtual RC Joysticks</span>
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <span class="rc-section-hint mono">Scale: <b id="stickScaleVal">50%</b></span>
+                            <input type="range" id="stickScaleSlider" min="20" max="100" step="5" value="50" style="width:82px;accent-color:#38bdf8;">
+                            <button class="cam-mini-btn" id="zeroSticksBtn">Zero</button>
+                        </div>
+                    </div>
+                    <div class="sticks-row">
+                        <div class="stick-box">
+                            <div class="stick-pad" id="leftStickPad">
+                                <div class="stick-knob" id="leftStickKnob"></div>
+                            </div>
+                            <div class="stick-meta mono">
+                                <div>Left Stick (Move)</div>
+                                <div id="leftStickReadout">lx: 0.00 · ly: 0.00</div>
+                            </div>
+                        </div>
+                        <div class="stick-box">
+                            <div class="stick-pad" id="rightStickPad">
+                                <div class="stick-knob" id="rightStickKnob"></div>
+                            </div>
+                            <div class="stick-meta mono">
+                                <div>Right Stick (Turn)</div>
+                                <div id="rightStickReadout">rx: 0.00 · ry: 0.00</div>
+                            </div>
+                        </div>
+                    </div>
+                    <div class="rc-section-hint" style="text-align:center;margin-top:4px;">
+                        Drag pads to walk/turn. Releases automatically to zero (0.6s server dead-man watchdog).
+                    </div>
+                </div>
+
+                <div class="rc-section">
+                    <div class="rc-section-head">
+                        <span class="rc-section-title">Raw RC Buttons</span>
+                        <span class="rc-section-hint">Click modifiers to latch · Hold action keys</span>
+                    </div>
+                    <div style="display:flex;flex-direction:column;gap:6px;">
+                        <div class="raw-pad-grid">
+                            <button class="raw-key-btn" data-raw-mod="L1">L1 (Latch)</button>
+                            <button class="raw-key-btn" data-raw-mod="L2">L2 (Latch)</button>
+                            <button class="raw-key-btn" data-raw-mod="R1">R1 (Latch)</button>
+                            <button class="raw-key-btn" data-raw-mod="R2">R2 (Latch)</button>
+                            <button class="raw-key-btn" data-raw-mod="SELECT">SELECT (Latch)</button>
+                            <button class="cam-mini-btn" id="rawClearBtn" style="margin-left:auto;">Release All</button>
+                        </div>
+                        <div class="raw-pad-grid">
+                            <button class="raw-key-btn" data-raw-hold="UP">Up</button>
+                            <button class="raw-key-btn" data-raw-hold="DOWN">Down</button>
+                            <button class="raw-key-btn" data-raw-hold="LEFT">Left</button>
+                            <button class="raw-key-btn" data-raw-hold="RIGHT">Right</button>
+                            <button class="raw-key-btn" data-raw-hold="A">A</button>
+                            <button class="raw-key-btn" data-raw-hold="B">B</button>
+                            <button class="raw-key-btn" data-raw-hold="X">X</button>
+                            <button class="raw-key-btn" data-raw-hold="Y">Y</button>
+                            <button class="raw-key-btn" data-raw-hold="START">START</button>
+                            <button class="raw-key-btn" data-raw-hold="F1">F1</button>
+                            <button class="raw-key-btn" data-raw-hold="F2">F2</button>
+                        </div>
+                    </div>
+                </div>
+            </div>
+
+            <!-- TAB 4: BrainCo Revo2 Hands -->
+            <div class="rc-pane" data-pane="hands">
+                <div class="rc-section">
+                    <div class="hand-status-row">
+                        <div class="hand-pill-group">
+                            <span class="pill" id="leftHandPill" style="padding:3px 9px;font-size:0.72rem;">
+                                <span class="dot" id="leftHandDot"></span>
+                                <span>L Hand</span>
+                            </span>
+                            <span class="pill" id="rightHandPill" style="padding:3px 9px;font-size:0.72rem;">
+                                <span class="dot" id="rightHandDot"></span>
+                                <span>R Hand</span>
+                            </span>
+                            <span class="card-sub mono" id="handPortsText">Ports: --</span>
+                        </div>
+                        <div style="display:flex;gap:6px;">
+                            <button class="cam-mini-btn" id="handStartSvcBtn" title="Launch /home/unitree/brainco_hand_service/bin/brainco_hand_server">Start Hand Service</button>
+                            <button class="cam-mini-btn" id="handStopSvcBtn" style="display:none;">Stop Service</button>
+                        </div>
+                    </div>
+                </div>
+
+                <div class="rc-section">
+                    <div class="rc-section-head">
+                        <div style="display:flex;align-items:center;gap:8px;">
+                            <span class="rc-section-title">Hand Presets</span>
+                            <div class="seg-group" id="handSideGroup">
+                                <button class="seg-btn active" data-side="both">Both</button>
+                                <button class="seg-btn" data-side="left">Left</button>
+                                <button class="seg-btn" data-side="right">Right</button>
+                            </div>
+                        </div>
+                        <div style="display:flex;align-items:center;gap:6px;">
+                            <span class="rc-section-hint mono">Speed: <b id="handSpeedVal">1.0</b></span>
+                            <input type="range" id="handSpeedSlider" min="0.2" max="1.0" step="0.1" value="1.0" style="width:72px;accent-color:#38bdf8;">
+                        </div>
+                    </div>
+                    <div class="rc-grid-3">
+                        <button class="rc-cmd-btn indigo" data-hand-preset="open">
+                            <span class="rc-cmd-lbl">Open</span>
+                            <span class="rc-cmd-combo mono">0 · 0 · 0 · 0 · 0 · 0</span>
+                        </button>
+                        <button class="rc-cmd-btn" data-hand-preset="relaxed">
+                            <span class="rc-cmd-lbl">Relaxed</span>
+                            <span class="rc-cmd-combo mono">Half open</span>
+                        </button>
+                        <button class="rc-cmd-btn warn" data-hand-preset="fist">
+                            <span class="rc-cmd-lbl">Fist</span>
+                            <span class="rc-cmd-combo mono">2-stage wrap</span>
+                        </button>
+                        <button class="rc-cmd-btn" data-hand-preset="pinch">
+                            <span class="rc-cmd-lbl">Pinch</span>
+                            <span class="rc-cmd-combo mono">Thumb + Index</span>
+                        </button>
+                        <button class="rc-cmd-btn" data-hand-preset="point">
+                            <span class="rc-cmd-lbl">Point</span>
+                            <span class="rc-cmd-combo mono">Index extended</span>
+                        </button>
+                        <button class="rc-cmd-btn" data-hand-preset="peace">
+                            <span class="rc-cmd-lbl">Peace (V)</span>
+                            <span class="rc-cmd-combo mono">Index + Middle</span>
+                        </button>
+                        <button class="rc-cmd-btn" data-hand-preset="thumbs_up">
+                            <span class="rc-cmd-lbl">Thumbs Up</span>
+                            <span class="rc-cmd-combo mono">Thumb open</span>
+                        </button>
+                        <button class="rc-cmd-btn" data-hand-preset="ok">
+                            <span class="rc-cmd-lbl">OK Sign</span>
+                            <span class="rc-cmd-combo mono">Thumb+Idx ring</span>
+                        </button>
+                        <button class="rc-cmd-btn" data-hand-preset="grip">
+                            <span class="rc-cmd-lbl">Handshake Grip</span>
+                            <span class="rc-cmd-combo mono">Gentle close</span>
+                        </button>
+                    </div>
+                </div>
+
+                <div class="rc-section">
+                    <div class="rc-section-head">
+                        <span class="rc-section-title">6-Finger Positions (0% Open → 100% Closed)</span>
+                        <div style="display:flex;gap:5px;">
+                            <button class="cam-mini-btn active" id="handAutoSendBtn" title="Send immediately as sliders move">Auto-Send: ON</button>
+                            <button class="cam-mini-btn" id="handSyncBtn" title="Copy live finger angles into sliders">Sync Live</button>
+                            <button class="cam-mini-btn" id="handApplyBtn">Apply</button>
+                        </div>
+                    </div>
+                    <div id="fingerSlidersList"></div>
+                </div>
+            </div>
+        </div>
+
+        <div class="cam-footer mono">
+            <span id="rcFooterLeft">DDS: rt/wirelesscontroller · rt/brainco/{left,right}/cmd</span>
+            <span>Drag bar · Press R to toggle</span>
         </div>
     </div>
 
@@ -1621,6 +2513,11 @@
                 document.getElementById('pc2Ips').textContent = ips || '--';
                 document.getElementById('pc2Uptime').textContent = formatUptime(pc2.uptime_sec);
             }
+
+            // Remote Control & BrainCo Hands live telemetry
+            if (typeof updateRemoteAndHandsUI === 'function') {
+                updateRemoteAndHandsUI(st);
+            }
         }
 
         function handleTelemetryPayload(payload) {
@@ -1914,6 +2811,7 @@
             cameraPopup.classList.add('visible');
             camToggleBtn.classList.add('active');
             camBtnDot.style.background = '#10b981';
+            if (typeof raisePopup === 'function') raisePopup(cameraPopup);
             startCameraStream();
             pollCameraInfo();
             if (cameraInfoTimer) clearInterval(cameraInfoTimer);
@@ -2036,14 +2934,574 @@
             handle.addEventListener('pointercancel', () => { dragging = false; });
         })();
 
-        // Keyboard shortcuts: C toggles camera popup, Escape closes it
+        // --- Floating Remote Control & BrainCo Hands Pop-up ---
+        const remotePopup = document.getElementById('remotePopup');
+        const remoteToggleBtn = document.getElementById('remoteToggleBtn');
+        const rcBtnDot = document.getElementById('rcBtnDot');
+        const rcModeBadge = document.getElementById('rcModeBadge');
+        const rcArmBadge = document.getElementById('rcArmBadge');
+        const rcStatusText = document.getElementById('rcStatusText');
+        const rcProgressTrack = document.getElementById('rcProgressTrack');
+        const rcProgressFill = document.getElementById('rcProgressFill');
+        const rcCancelBtn = document.getElementById('rcCancelBtn');
+        const rcTransportSelect = document.getElementById('rcTransportSelect');
+        const rcLiveDot = document.getElementById('rcLiveDot');
+
+        let remoteOpen = false;
+        let topPopupZ = 320;
+        let armedCmdId = null;
+        let armedTimer = null;
+        let handSide = 'both';
+        let handAutoSend = true;
+        let handSliderDebounce = null;
+        let latestHandsStatus = null;
+        const FINGER_NAMES = ['Thumb', 'Thumb Aux', 'Index', 'Middle', 'Ring', 'Pinky'];
+        const HAND_PRESET_POS = {
+            open: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
+            relaxed: [0.25, 0.35, 0.30, 0.35, 0.40, 0.45],
+            fist: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
+            pinch: [0.65, 0.85, 0.72, 0.0, 0.0, 0.0],
+            point: [0.75, 0.85, 0.0, 1.0, 1.0, 1.0],
+            peace: [0.75, 0.85, 0.0, 0.0, 1.0, 1.0],
+            thumbs_up: [0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
+            ok: [0.62, 0.85, 0.68, 0.0, 0.0, 0.0],
+            grip: [0.40, 0.60, 0.55, 0.60, 0.65, 0.65],
+        };
+
+        function raisePopup(el) {
+            topPopupZ += 1;
+            el.style.zIndex = topPopupZ;
+        }
+        cameraPopup.addEventListener('pointerdown', () => raisePopup(cameraPopup));
+        remotePopup.addEventListener('pointerdown', () => raisePopup(remotePopup));
+
+        function openRemotePopup() {
+            remoteOpen = true;
+            remotePopup.classList.add('visible');
+            remoteToggleBtn.classList.add('active');
+            rcBtnDot.style.background = '#10b981';
+            raisePopup(remotePopup);
+            fetch('/api/remote/status').then(r => r.json()).then(data => {
+                if (data && data.remote && data.hands) {
+                    updateRemoteAndHandsUI({
+                        remote: data.remote,
+                        hands: data.hands,
+                        motion_mode: latestPayload && latestPayload.status ? latestPayload.status.motion_mode : null,
+                        dds_connected: latestPayload && latestPayload.status ? latestPayload.status.dds_connected : false,
+                        simulate: data.remote.simulate,
+                    });
+                }
+            }).catch(() => {});
+        }
+
+        function closeRemotePopup() {
+            remoteOpen = false;
+            remotePopup.classList.remove('visible');
+            remoteToggleBtn.classList.remove('active');
+            rcBtnDot.style.background = '#818cf8';
+            resetVirtualSticks();
+            clearRawKeys();
+        }
+
+        remoteToggleBtn.addEventListener('click', () => {
+            if (remoteOpen) closeRemotePopup();
+            else openRemotePopup();
+        });
+        document.getElementById('rcCloseBtn').addEventListener('click', closeRemotePopup);
+
+        // Tabs inside Remote Control popup
+        document.getElementById('rcTabs').addEventListener('click', (e) => {
+            const tab = e.target.closest('.rc-tab');
+            if (!tab) return;
+            const target = tab.dataset.tab;
+            document.querySelectorAll('.rc-tab').forEach(b => b.classList.toggle('active', b === tab));
+            document.querySelectorAll('.rc-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === target));
+        });
+
+        // Dragging support for Remote Control popup
+        (function setupRemoteDrag() {
+            const handle = document.getElementById('remoteDragHandle');
+            let dragging = false;
+            let startX = 0, startY = 0, origLeft = 0, origTop = 0;
+
+            handle.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('button, select')) return;
+                dragging = true;
+                raisePopup(remotePopup);
+                const rect = remotePopup.getBoundingClientRect();
+                remotePopup.style.left = rect.left + 'px';
+                remotePopup.style.top = rect.top + 'px';
+                remotePopup.style.transform = 'none';
+                startX = e.clientX;
+                startY = e.clientY;
+                origLeft = rect.left;
+                origTop = rect.top;
+                handle.setPointerCapture(e.pointerId);
+            });
+
+            handle.addEventListener('pointermove', (e) => {
+                if (!dragging) return;
+                const nextLeft = Math.max(8, Math.min(window.innerWidth - 140, origLeft + (e.clientX - startX)));
+                const nextTop = Math.max(8, Math.min(window.innerHeight - 60, origTop + (e.clientY - startY)));
+                remotePopup.style.left = nextLeft + 'px';
+                remotePopup.style.top = nextTop + 'px';
+            });
+
+            handle.addEventListener('pointerup', () => { dragging = false; });
+            handle.addEventListener('pointercancel', () => { dragging = false; });
+        })();
+
+        // Fire H2 RC command
+        async function sendRcCommand(cmdId, btnEl) {
+            const transport = rcTransportSelect ? rcTransportSelect.value : 'rc';
+            if (btnEl) {
+                btnEl.classList.add('firing');
+                setTimeout(() => btnEl.classList.remove('firing'), 220);
+            }
+            try {
+                const res = await fetch('/api/remote/command', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ command: cmdId, transport }),
+                }).then(r => r.json());
+                if (!res.ok) {
+                    rcStatusText.textContent = `Error: ${res.error || 'Command failed'}`;
+                } else {
+                    rcStatusText.textContent = `Sending ${res.label || cmdId} (${res.combo || res.transport})...`;
+                }
+            } catch (err) {
+                rcStatusText.textContent = `Request failed: ${err.message}`;
+            }
+        }
+
+        // Delegate click handler for all RC command buttons
+        remotePopup.addEventListener('click', (e) => {
+            const btn = e.target.closest('.rc-cmd-btn[data-cmd]');
+            if (!btn) return;
+            const cmdId = btn.dataset.cmd;
+            const needsConfirm = btn.dataset.confirm === 'true';
+
+            if (needsConfirm) {
+                if (armedCmdId !== cmdId) {
+                    if (armedTimer) clearTimeout(armedTimer);
+                    document.querySelectorAll('.rc-cmd-btn.armed').forEach(b => b.classList.remove('armed'));
+                    armedCmdId = cmdId;
+                    btn.classList.add('armed');
+                    rcStatusText.textContent = `Click "${btn.querySelector('.rc-cmd-lbl').textContent}" again within 3s to confirm!`;
+                    armedTimer = setTimeout(() => {
+                        armedCmdId = null;
+                        btn.classList.remove('armed');
+                    }, 3000);
+                    return;
+                }
+                if (armedTimer) clearTimeout(armedTimer);
+                armedCmdId = null;
+                btn.classList.remove('armed');
+            }
+            sendRcCommand(cmdId, btn);
+        });
+
+        // Header E-STOP DAMP button
+        document.getElementById('rcEstopBtn').addEventListener('click', async () => {
+            resetVirtualSticks();
+            clearRawKeys();
+            rcStatusText.textContent = 'E-STOP: Sending Damping (L2+B + Loco.Damp)...';
+            try {
+                await fetch('/api/remote/estop', { method: 'POST' });
+            } catch (err) {
+                rcStatusText.textContent = `E-STOP request error: ${err.message}`;
+            }
+        });
+
+        // Cancel active long-press button
+        rcCancelBtn.addEventListener('click', async () => {
+            try {
+                await fetch('/api/remote/cancel', { method: 'POST' });
+                rcStatusText.textContent = 'Cancelled active hold.';
+            } catch (_) {}
+        });
+
+        // --- Virtual Dual Joysticks ---
+        const stickState = { lx: 0, ly: 0, rx: 0, ry: 0 };
+        let stickStreamTimer = null;
+        const stickScaleSlider = document.getElementById('stickScaleSlider');
+        const stickScaleVal = document.getElementById('stickScaleVal');
+        stickScaleSlider.addEventListener('input', () => {
+            stickScaleVal.textContent = `${stickScaleSlider.value}%`;
+        });
+
+        function updateStickReadouts() {
+            document.getElementById('leftStickReadout').textContent = `lx: ${stickState.lx.toFixed(2)} · ly: ${stickState.ly.toFixed(2)}`;
+            document.getElementById('rightStickReadout').textContent = `rx: ${stickState.rx.toFixed(2)} · ry: ${stickState.ry.toFixed(2)}`;
+        }
+
+        function emitSticksNow() {
+            socket.emit('rc_sticks', {
+                lx: stickState.lx,
+                ly: stickState.ly,
+                rx: stickState.rx,
+                ry: stickState.ry,
+            });
+        }
+
+        function ensureStickStream() {
+            const active = Math.abs(stickState.lx) > 0.005 || Math.abs(stickState.ly) > 0.005 ||
+                           Math.abs(stickState.rx) > 0.005 || Math.abs(stickState.ry) > 0.005;
+            if (active && !stickStreamTimer) {
+                emitSticksNow();
+                stickStreamTimer = setInterval(emitSticksNow, 50);
+            } else if (!active && stickStreamTimer) {
+                clearInterval(stickStreamTimer);
+                stickStreamTimer = null;
+                emitSticksNow();
+            }
+        }
+
+        function resetVirtualSticks() {
+            stickState.lx = 0; stickState.ly = 0; stickState.rx = 0; stickState.ry = 0;
+            const lk = document.getElementById('leftStickKnob');
+            const rk = document.getElementById('rightStickKnob');
+            if (lk) lk.style.transform = 'translate(0px, 0px)';
+            if (rk) rk.style.transform = 'translate(0px, 0px)';
+            updateStickReadouts();
+            if (stickStreamTimer) {
+                clearInterval(stickStreamTimer);
+                stickStreamTimer = null;
+            }
+            emitSticksNow();
+        }
+
+        function bindVirtualStick(padId, knobId, axisX, axisY) {
+            const pad = document.getElementById(padId);
+            const knob = document.getElementById(knobId);
+            let activePtr = null;
+
+            function applyFromEvent(e) {
+                const rect = pad.getBoundingClientRect();
+                const cx = rect.left + rect.width / 2;
+                const cy = rect.top + rect.height / 2;
+                const maxR = rect.width / 2 - 22;
+                let dx = e.clientX - cx;
+                let dy = e.clientY - cy;
+                const dist = Math.hypot(dx, dy);
+                if (dist > maxR && dist > 0) {
+                    dx = (dx / dist) * maxR;
+                    dy = (dy / dist) * maxR;
+                }
+                knob.style.transform = `translate(${dx}px, ${dy}px)`;
+                const scale = parseFloat(stickScaleSlider.value || '50') / 100.0;
+                stickState[axisX] = Math.round((dx / maxR) * scale * 100) / 100;
+                stickState[axisY] = Math.round((-dy / maxR) * scale * 100) / 100;
+                updateStickReadouts();
+                ensureStickStream();
+            }
+
+            function releaseStick() {
+                activePtr = null;
+                knob.style.transform = 'translate(0px, 0px)';
+                stickState[axisX] = 0;
+                stickState[axisY] = 0;
+                updateStickReadouts();
+                ensureStickStream();
+            }
+
+            pad.addEventListener('pointerdown', (e) => {
+                activePtr = e.pointerId;
+                pad.setPointerCapture(e.pointerId);
+                applyFromEvent(e);
+            });
+            pad.addEventListener('pointermove', (e) => {
+                if (activePtr !== e.pointerId) return;
+                applyFromEvent(e);
+            });
+            pad.addEventListener('pointerup', (e) => {
+                if (activePtr === e.pointerId) releaseStick();
+            });
+            pad.addEventListener('pointercancel', (e) => {
+                if (activePtr === e.pointerId) releaseStick();
+            });
+        }
+
+        bindVirtualStick('leftStickPad', 'leftStickKnob', 'lx', 'ly');
+        bindVirtualStick('rightStickPad', 'rightStickKnob', 'rx', 'ry');
+        document.getElementById('zeroSticksBtn').addEventListener('click', resetVirtualSticks);
+        window.addEventListener('blur', () => { resetVirtualSticks(); clearRawKeys(); });
+
+        // --- Raw RC Buttons ---
+        const latchedRawMods = new Set();
+        const heldRawKeys = new Set();
+
+        function syncRawKeys() {
+            const combined = Array.from(new Set([...latchedRawMods, ...heldRawKeys]));
+            socket.emit('rc_raw', { keys: combined });
+        }
+
+        function clearRawKeys() {
+            latchedRawMods.clear();
+            heldRawKeys.clear();
+            document.querySelectorAll('.raw-key-btn').forEach(b => {
+                b.classList.remove('latched', 'held');
+            });
+            socket.emit('rc_raw', { keys: [] });
+        }
+
+        document.querySelectorAll('.raw-key-btn[data-raw-mod]').forEach(btn => {
+            btn.addEventListener('click', () => {
+                const k = btn.dataset.rawMod;
+                if (latchedRawMods.has(k)) {
+                    latchedRawMods.delete(k);
+                    btn.classList.remove('latched');
+                } else {
+                    latchedRawMods.add(k);
+                    btn.classList.add('latched');
+                }
+                syncRawKeys();
+            });
+        });
+
+        document.querySelectorAll('.raw-key-btn[data-raw-hold]').forEach(btn => {
+            const k = btn.dataset.rawHold;
+            btn.addEventListener('pointerdown', (e) => {
+                btn.setPointerCapture(e.pointerId);
+                heldRawKeys.add(k);
+                btn.classList.add('held');
+                syncRawKeys();
+            });
+            const endHold = () => {
+                if (heldRawKeys.delete(k)) {
+                    btn.classList.remove('held');
+                    syncRawKeys();
+                }
+            };
+            btn.addEventListener('pointerup', endHold);
+            btn.addEventListener('pointercancel', endHold);
+        });
+        document.getElementById('rawClearBtn').addEventListener('click', clearRawKeys);
+
+        // --- BrainCo Hands UI ---
+        (function buildFingerSliders() {
+            const host = document.getElementById('fingerSlidersList');
+            host.innerHTML = FINGER_NAMES.map((name, idx) => `
+                <div class="finger-row">
+                    <span>${name}</span>
+                    <input type="range" class="finger-slider" id="fingerSlider_${idx}" data-idx="${idx}" min="0" max="100" step="1" value="0">
+                    <span class="mono" id="fingerVal_${idx}" style="text-align:right;">0%</span>
+                    <span class="finger-live mono" id="fingerLive_${idx}">L:-- R:--</span>
+                </div>
+            `).join('');
+        })();
+
+        function getSliderPositions() {
+            const vals = [];
+            for (let i = 0; i < 6; i++) {
+                const el = document.getElementById(`fingerSlider_${i}`);
+                vals.push(Math.round((parseFloat(el.value || '0') / 100.0) * 1000) / 1000);
+            }
+            return vals;
+        }
+
+        function setSliderPositions(arr) {
+            if (!arr || arr.length < 6) return;
+            for (let i = 0; i < 6; i++) {
+                const pct = Math.round(Math.max(0, Math.min(1, Number(arr[i]) || 0)) * 100);
+                const el = document.getElementById(`fingerSlider_${i}`);
+                const lbl = document.getElementById(`fingerVal_${i}`);
+                if (el) el.value = pct;
+                if (lbl) lbl.textContent = `${pct}%`;
+            }
+        }
+
+        async function sendHandCommand(payload) {
+            const speed = parseFloat(document.getElementById('handSpeedSlider').value || '1.0');
+            try {
+                const res = await fetch('/api/hands/command', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ side: handSide, speed, ...payload }),
+                }).then(r => r.json());
+                if (res.ok) {
+                    rcStatusText.textContent = `Hands (${res.side}): ${res.label} @ speed ${res.speed}`;
+                } else {
+                    rcStatusText.textContent = `Hand error: ${res.error}`;
+                }
+            } catch (err) {
+                rcStatusText.textContent = `Hand request failed: ${err.message}`;
+            }
+        }
+
+        document.getElementById('handSideGroup').addEventListener('click', (e) => {
+            const b = e.target.closest('.seg-btn');
+            if (!b) return;
+            handSide = b.dataset.side;
+            document.querySelectorAll('#handSideGroup .seg-btn').forEach(x => x.classList.toggle('active', x === b));
+        });
+
+        document.getElementById('handSpeedSlider').addEventListener('input', function () {
+            document.getElementById('handSpeedVal').textContent = Number(this.value).toFixed(1);
+        });
+
+        remotePopup.addEventListener('click', (e) => {
+            const btn = e.target.closest('.rc-cmd-btn[data-hand-preset]');
+            if (!btn) return;
+            const preset = btn.dataset.handPreset;
+            if (HAND_PRESET_POS[preset]) {
+                setSliderPositions(HAND_PRESET_POS[preset]);
+            }
+            btn.classList.add('firing');
+            setTimeout(() => btn.classList.remove('firing'), 200);
+            sendHandCommand({ preset });
+        });
+
+        document.getElementById('fingerSlidersList').addEventListener('input', (e) => {
+            const slider = e.target.closest('.finger-slider');
+            if (!slider) return;
+            const idx = slider.dataset.idx;
+            document.getElementById(`fingerVal_${idx}`).textContent = `${slider.value}%`;
+            if (handAutoSend) {
+                if (handSliderDebounce) clearTimeout(handSliderDebounce);
+                handSliderDebounce = setTimeout(() => {
+                    sendHandCommand({ positions: getSliderPositions() });
+                }, 70);
+            }
+        });
+
+        document.getElementById('handApplyBtn').addEventListener('click', () => {
+            sendHandCommand({ positions: getSliderPositions() });
+        });
+
+        document.getElementById('handAutoSendBtn').addEventListener('click', function () {
+            handAutoSend = !handAutoSend;
+            this.textContent = `Auto-Send: ${handAutoSend ? 'ON' : 'OFF'}`;
+            this.classList.toggle('active', handAutoSend);
+        });
+
+        document.getElementById('handSyncBtn').addEventListener('click', () => {
+            if (!latestHandsStatus) return;
+            const src = handSide === 'right' ? latestHandsStatus.right : latestHandsStatus.left;
+            if (src && src.positions) setSliderPositions(src.positions);
+        });
+
+        document.getElementById('handStartSvcBtn').addEventListener('click', async () => {
+            rcStatusText.textContent = 'Starting brainco_hand_server...';
+            try {
+                const res = await fetch('/api/hands/service', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'start' }),
+                }).then(r => r.json());
+                rcStatusText.textContent = res.ok ? (res.message || 'BrainCo hand service started') : `Error: ${res.error}`;
+            } catch (err) {
+                rcStatusText.textContent = `Failed to start hand service: ${err.message}`;
+            }
+        });
+
+        document.getElementById('handStopSvcBtn').addEventListener('click', async () => {
+            try {
+                await fetch('/api/hands/service', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify({ action: 'stop' }),
+                });
+                rcStatusText.textContent = 'BrainCo hand service stopped.';
+            } catch (_) {}
+        });
+
+        function updateRemoteAndHandsUI(st) {
+            if (!st) return;
+
+            // Mode badge in RC header
+            const mm = st.motion_mode || {};
+            const modeStr = mm.fsm_name && mm.fsm_id !== null && mm.fsm_id !== undefined
+                ? `${mm.name || 'H2'} · ${mm.fsm_name} (${mm.fsm_id})`
+                : (mm.name || '--');
+            if (rcModeBadge) rcModeBadge.textContent = modeStr;
+            if (rcLiveDot) {
+                rcLiveDot.className = st.simulate ? 'dot warn' : (st.dds_connected ? 'dot ok' : 'dot');
+            }
+
+            // Remote active hold / last command status
+            const rc = st.remote;
+            if (rc) {
+                if (rc.arm_action && rc.arm_action.holding) {
+                    rcArmBadge.style.display = 'inline-block';
+                    rcArmBadge.textContent = `Arm: ${rc.arm_action.name || ('#' + rc.arm_action.id)}`;
+                } else if (rcArmBadge) {
+                    rcArmBadge.style.display = 'none';
+                }
+
+                if (rc.active_command) {
+                    const ac = rc.active_command;
+                    rcStatusText.textContent = `Active: ${ac.label} (${ac.combo}) · ${ac.elapsed.toFixed(1)}s / ${ac.duration.toFixed(1)}s`;
+                    rcProgressTrack.classList.add('active');
+                    rcProgressFill.style.width = `${Math.round((ac.progress || 0) * 100)}%`;
+                    rcCancelBtn.style.display = 'inline-block';
+                } else {
+                    rcProgressTrack.classList.remove('active');
+                    rcCancelBtn.style.display = 'none';
+                    if (rc.last_command && !armedCmdId) {
+                        const lc = rc.last_command;
+                        const t = new Date(lc.timestamp * 1000).toLocaleTimeString();
+                        rcStatusText.textContent = `Last [${t}]: ${lc.label} (${lc.combo}) · ${lc.status}`;
+                    }
+                }
+            }
+
+            // BrainCo hands live status
+            const hands = st.hands;
+            if (hands) {
+                latestHandsStatus = hands;
+                const lPill = document.getElementById('leftHandPill');
+                const lDot = document.getElementById('leftHandDot');
+                const rPill = document.getElementById('rightHandPill');
+                const rDot = document.getElementById('rightHandDot');
+
+                if (hands.left && hands.left.connected) {
+                    lPill.className = 'pill ok'; lDot.className = 'dot ok';
+                } else {
+                    lPill.className = 'pill'; lDot.className = 'dot';
+                }
+                if (hands.right && hands.right.connected) {
+                    rPill.className = 'pill ok'; rDot.className = 'dot ok';
+                } else {
+                    rPill.className = 'pill'; rDot.className = 'dot';
+                }
+
+                const ports = (hands.serial_ports || []).map(p => p.replace('/dev/', '')).join(', ');
+                document.getElementById('handPortsText').textContent = ports ? `Ports: ${ports}` : 'Ports: none';
+
+                const startBtn = document.getElementById('handStartSvcBtn');
+                const stopBtn = document.getElementById('handStopSvcBtn');
+                if (hands.service_running) {
+                    startBtn.style.display = 'none';
+                    stopBtn.style.display = st.simulate ? 'none' : 'inline-block';
+                } else {
+                    startBtn.style.display = 'inline-block';
+                    startBtn.disabled = !hands.service_binary_exists;
+                    stopBtn.style.display = 'none';
+                }
+
+                for (let i = 0; i < 6; i++) {
+                    const liveEl = document.getElementById(`fingerLive_${i}`);
+                    if (!liveEl) continue;
+                    const lp = hands.left && hands.left.connected ? `${Math.round(hands.left.positions[i] * 100)}%` : '--';
+                    const rp = hands.right && hands.right.connected ? `${Math.round(hands.right.positions[i] * 100)}%` : '--';
+                    liveEl.textContent = `L:${lp} R:${rp}`;
+                }
+            }
+        }
+
+        // Keyboard shortcuts: C toggles camera popup, R toggles remote popup, Escape closes open popups
         window.addEventListener('keydown', (e) => {
             if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
             if (e.key === 'c' || e.key === 'C') {
                 if (cameraOpen) closeCameraPopup();
-                else openCameraPopup();
-            } else if (e.key === 'Escape' && cameraOpen) {
-                closeCameraPopup();
+                else { openCameraPopup(); raisePopup(cameraPopup); }
+            } else if (e.key === 'r' || e.key === 'R') {
+                if (remoteOpen) closeRemotePopup();
+                else openRemotePopup();
+            } else if (e.key === 'Escape') {
+                if (remoteOpen) closeRemotePopup();
+                if (cameraOpen) closeCameraPopup();
             }
         });
 
