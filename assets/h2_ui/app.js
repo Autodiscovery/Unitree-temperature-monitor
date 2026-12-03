@@ -442,11 +442,10 @@
       pointerNdc.y = -((e.clientY - rect.top) / rect.height) * 2 + 1;
       raycaster.setFromCamera(pointerNdc, camera);
       const hits = raycaster.intersectObjects(Object.values(linkMeshes), false);
-      if (hits.length > 0) {
-        const hit = hits[0].object;
-        if (hit.userData && hit.userData.motorData) {
-          selectMotor(hit.userData.motorData.motor_id);
-        }
+      if (hits.length > 0 && hits[0].object.userData && hits[0].object.userData.motorData) {
+        selectMotor(hits[0].object.userData.motorData.motor_id);
+      } else {
+        clearMotorSelection();
       }
     });
   }
@@ -721,7 +720,20 @@
   }
 
   // ------------------------------------------------------------------ Motor Inspector & List
+  function clearMotorSelection() {
+    if (selectedMesh) applyMeshMaterial(selectedMesh, 'normal');
+    selectedMesh = null;
+    selectedMotorId = null;
+    const card = document.getElementById('motorInspectorCard');
+    if (card) card.classList.add('hidden');
+    renderMotorList();
+  }
+
   function selectMotor(motorId) {
+    if (motorId === null || motorId === undefined || Number(motorId) === selectedMotorId) {
+      clearMotorSelection();
+      return;
+    }
     selectedMotorId = Number(motorId);
     const m = motorMapById[selectedMotorId];
     const nextMesh = m ? linkMeshes[m.mesh_name] : null;
@@ -1652,6 +1664,10 @@
         e.preventDefault();
         stopAllTeleop();
         apiPost('/api/h2/estop', { reason: 'Spacebar E-Stop' });
+        return;
+      }
+      if (e.key === 'Escape' && selectedMotorId !== null) {
+        clearMotorSelection();
         return;
       }
       if (['KeyW', 'KeyA', 'KeyS', 'KeyD', 'KeyQ', 'KeyE', 'ShiftLeft', 'ShiftRight'].includes(e.code)) {
