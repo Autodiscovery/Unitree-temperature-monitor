@@ -117,6 +117,7 @@
   // ------------------------------------------------------------------ Three.js 31-DoF H2 Scene
   let scene, camera, renderer, controls, robotRoot, robotTiltWrapper, robotTiltGroup;
   let sceneGrid = null, sceneFloor = null;
+  let initialCameraFocused = false, userMovedCamera = false;
   const _footBox = new THREE.Box3();
   const _tmpBox = new THREE.Box3();
   const FOOT_LINKS = ['left_ankle_pitch_link', 'right_ankle_pitch_link', 'left_ankle_roll_link', 'right_ankle_roll_link'];
@@ -445,6 +446,7 @@
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
+    controls.addEventListener('start', () => { userMovedCamera = true; });
     setCameraPreset('reset');
 
     scene.add(new THREE.AmbientLight(0xf1f5f9, 0.55));
@@ -900,6 +902,16 @@
     updateRobotFloorPose(st.odom);
     updatePelvisTilt(st.imu_pelvis);
     groundRobotToFloor();
+    if (
+      !initialCameraFocused &&
+      !userMovedCamera &&
+      Object.keys(linkMeshes).length > 0 &&
+      ((payload.positions && payload.positions.length > 0) || st.odom)
+    ) {
+      initialCameraFocused = true;
+      resizeViewport();
+      setCameraPreset('reset');
+    }
     renderMotorList();
     renderMotorInspector();
 
@@ -1821,6 +1833,9 @@
       const initial = await fetch('/api/status').then((r) => r.json());
       handleTelemetryPayload(initial);
     } catch (_) {}
+    if (!initialCameraFocused && !userMovedCamera) {
+      setCameraPreset('reset');
+    }
     startRealtimeStream();
   }
 
