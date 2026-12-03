@@ -695,20 +695,48 @@
       }).join('');
     }
 
-    // 2. RC Modes, Dance, Kung Fu & Box Switching (RC)
+    // 2. RC Modes grouped with their respective actions
     const rcGrid = document.getElementById('rcControlGrid');
     if (rcGrid) {
-      const wantedCats = ['motion', 'kungfu', 'dance', 'box'];
-      const items = Object.entries(cat.rc_commands).filter(([, spec]) => wantedCats.includes(spec.category));
-      items.sort((a, b) => wantedCats.indexOf(a[1].category) - wantedCats.indexOf(b[1].category));
-      rcGrid.innerHTML = items.map(([cid, spec]) => {
-        const cls = spec.priority === 'estop' ? 'danger' : (spec.confirm || spec.category === 'motion' ? 'primary' : '');
-        const sub = spec.clearance ? `${spec.combo} · ${spec.clearance}` : spec.combo;
+      const renderRcBtn = (cid, spec) => {
+        const cls = spec.priority === 'estop' ? 'danger' : (spec.category === 'motion' ? 'primary' : '');
+        const tag = spec.confirm ? ' · 2-tap' : '';
+        const sub = (spec.clearance ? `${spec.combo} · ${spec.clearance}` : spec.combo) + tag;
         return `<button class="btn ${cls}" data-rc-cmd="${escapeHtml(cid)}" data-confirm="${spec.confirm ? 'true' : 'false'}" title="${escapeHtml(spec.note || '')}">
           <span>${escapeHtml(spec.label)}</span>
           <small>${escapeHtml(sub)}</small>
         </button>`;
-      }).join('');
+      };
+
+      const groupDefs = [
+        { title: 'Locomotion & Showcase Modes', sub: 'hold 2s', ids: ['regular_mode', 'running_mode', 'boxing_mode', 'ballet_mode'] },
+        { title: 'Dance Mode & Routines', sub: 'enter Dance Mode first', ids: ['dance_mode', 'dance_estop', 'dance_1', 'dance_2', 'dance_3', 'dance_4'] },
+        { title: 'Kung Fu Mode & Moves', sub: 'enter Kung Fu Mode first', ids: ['kungfu_mode', 'kungfu_1', 'kungfu_2', 'kungfu_3', 'kungfu_4'] },
+        { title: 'Box Out / In Sequences', sub: 'crating workflow', ids: ['box_out', 'box_in', 'box_prev', 'box_next'] },
+      ];
+
+      const used = new Set();
+      const sections = groupDefs.map((g) => {
+        const btns = g.ids.filter((id) => cat.rc_commands[id]).map((id) => {
+          used.add(id);
+          return renderRcBtn(id, cat.rc_commands[id]);
+        });
+        if (!btns.length) return '';
+        return `<div class="rc-group">
+          <div class="rc-group-head"><span>${escapeHtml(g.title)}</span><span class="mono">${escapeHtml(g.sub)}</span></div>
+          <div class="btn-grid">${btns.join('')}</div>
+        </div>`;
+      }).filter(Boolean);
+
+      const extras = Object.entries(cat.rc_commands)
+        .filter(([id, spec]) => !used.has(id) && ['motion', 'dance', 'kungfu', 'box'].includes(spec.category));
+      if (extras.length) {
+        sections.push(`<div class="rc-group">
+          <div class="rc-group-head"><span>Other RC Commands</span><span class="mono">misc</span></div>
+          <div class="btn-grid">${extras.map(([id, spec]) => renderRcBtn(id, spec)).join('')}</div>
+        </div>`);
+      }
+      rcGrid.innerHTML = sections.join('');
     }
 
     // 3. Arm Actions

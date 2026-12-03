@@ -648,6 +648,20 @@ aside.dock {
 .btn-grid { display: grid; grid-template-columns: repeat(auto-fill, minmax(122px, 1fr)); gap: 6px; }
 .btn-grid-3 { display: grid; grid-template-columns: repeat(auto-fill, minmax(96px, 1fr)); gap: 6px; }
 
+.rc-groups { display: flex; flex-direction: column; gap: 10px; }
+.rc-group { display: flex; flex-direction: column; gap: 6px; padding-top: 8px; border-top: 1px solid var(--line-soft); }
+.rc-group:first-child { padding-top: 0; border-top: 0; }
+.rc-group-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  font-size: 0.68rem;
+  font-weight: 800;
+  text-transform: uppercase;
+  letter-spacing: 0.06em;
+  color: var(--muted);
+}
+
 .btn {
   display: inline-flex;
   flex-direction: column;
