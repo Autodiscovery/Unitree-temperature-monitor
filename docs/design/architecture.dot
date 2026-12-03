@@ -1,0 +1,27 @@
+digraph H2Architecture {
+  rankdir=LR;
+  node [shape=box, style="rounded,filled", fillcolor="#f8fafc", color="#475569", fontname="DejaVu Sans", fontsize=10];
+  edge [color="#334155", fontname="DejaVu Sans", fontsize=9];
+
+  UI [label="Offline Responsive Web UI\n(360-2560 px, Three.js 31-DoF,\nTouch Joystick, 6 Tabs)"];
+  Server [label="Flask + Optional Socket.IO / SSE\n(h2_monitor/server.py)"];
+  Ctrl [label="H2DashboardController\n(12 Hz Emitter, 2.5 s Poll, 50 Hz RC)"];
+  Safety [label="SafetyInterlock + RequestTracker\n+ ThermalMonitor + BatteryMonitor", fillcolor="#fef2f2", color="#dc2626"];
+
+  Sim [label="SimTransport\n(H2Simulator + Fault Injection)", fillcolor="#eff6ff", color="#2563eb"];
+  Ros2 [label="Ros2Transport\n(rclpy + ActiveTopicScanner)", fillcolor="#eff6ff", color="#2563eb"];
+  Sdk2 [label="Sdk2Transport\n(CycloneDDS + VideoClient)", fillcolor="#eff6ff", color="#2563eb"];
+
+  Mock [label="mock_ros2_robot / unitree_mujoco"];
+  H2 [label="Physical Unitree H2 EDU\n(PC1 Motion + PC2 Dev + BrainCo)"];
+
+  UI -> Server [label="REST POST + WS/SSE"];
+  Server -> Ctrl;
+  Ctrl -> Safety [label="Gate & ID-Track"];
+  Safety -> Ctrl [label="Allow / Block"];
+  Ctrl -> Sim;
+  Ctrl -> Ros2;
+  Ctrl -> Sdk2;
+  Ros2 -> Mock [label="/api/* + telemetry"];
+  Sdk2 -> H2 [label="rt/api/* + rt/lowstate"];
+}
