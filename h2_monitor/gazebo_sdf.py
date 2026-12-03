@@ -24,22 +24,22 @@ DEFAULT_SDF_OUT = REPO_ROOT / "sim" / "gazebo" / "h2_world.sdf"
 
 _LINK_MAT_PBR: dict[str, dict[str, str]] = {
     "dark": {
-        "rgba": "0.11 0.125 0.15 1",
-        "specular": "0.25 0.28 0.34 1",
-        "metalness": "0.30",
-        "roughness": "0.65",
+        "rgba": "0.14 0.16 0.19 1",
+        "specular": "0.22 0.25 0.30 1",
+        "metalness": "0.18",
+        "roughness": "0.60",
     },
     "face_pearl": {
-        "rgba": "0.84 0.86 0.88 1",
-        "specular": "0.38 0.42 0.48 1",
-        "metalness": "0.20",
-        "roughness": "0.35",
+        "rgba": "0.86 0.88 0.91 1",
+        "specular": "0.32 0.35 0.40 1",
+        "metalness": "0.10",
+        "roughness": "0.38",
     },
     "white": {
-        "rgba": "0.62 0.65 0.69 1",
-        "specular": "0.55 0.58 0.62 1",
-        "metalness": "0.70",
-        "roughness": "0.32",
+        "rgba": "0.72 0.75 0.79 1",
+        "specular": "0.48 0.52 0.58 1",
+        "metalness": "0.22",
+        "roughness": "0.42",
     },
 }
 
@@ -125,13 +125,22 @@ def build_h2_world_sdf(urdf_path: Path | None = None, out_path: Path | None = No
                 continue
             seen_frames.add(fname)
 
-    # Resolve STL URIs, disable gravity sag on links, and apply PBR materials
+    # Resolve STL URIs, stabilize floating base against torque kickback, remove self-collisions, and apply PBR materials
     for link in model.findall("link"):
         lname = link.attrib.get("name", "")
         grav = link.find("gravity")
         if grav is None:
             grav = ET.SubElement(link, "gravity")
         grav.text = "0"
+
+        if lname == "pelvis":
+            kin = link.find("kinematic")
+            if kin is None:
+                kin = ET.SubElement(link, "kinematic")
+            kin.text = "true"
+
+        for col in list(link.findall("collision")):
+            link.remove(col)
 
         for uri_el in link.findall(".//mesh/uri"):
             rel = (uri_el.text or "").strip()
@@ -147,12 +156,21 @@ def build_h2_world_sdf(urdf_path: Path | None = None, out_path: Path | None = No
                 mat_el = ET.SubElement(vis, "material")
             _apply_pbr_material(mat_el, spec)
 
-    # Attach JointPositionController plugins for all actuated joints
+    # Attach velocity-servo JointPositionController plugins + viscous damping for jitter-free motion
     model_name = model.attrib.get("name", "H2")
     for joint in model.findall("joint"):
         jtype = joint.attrib.get("type", "fixed")
         jname = joint.attrib.get("name", "")
         if jtype in ("revolute", "continuous") and jname:
+            axis_el = joint.find("axis")
+            if axis_el is not None:
+                dyn_el = axis_el.find("dynamics")
+                if dyn_el is None:
+                    dyn_el = ET.SubElement(axis_el, "dynamics")
+                damp_el = dyn_el.find("damping")
+                if damp_el is None:
+                    damp_el = ET.SubElement(dyn_el, "damping")
+                damp_el.text = "1.5"
             _add_plugin(
                 model,
                 "gz-sim-joint-position-controller-system",
@@ -160,9 +178,9 @@ def build_h2_world_sdf(urdf_path: Path | None = None, out_path: Path | None = No
                 [
                     ("joint_name", jname),
                     ("topic", f"/model/{model_name}/joint/{jname}/cmd_pos"),
-                    ("p_gain", "120"),
-                    ("i_gain", "0.1"),
-                    ("d_gain", "14"),
+                    ("use_velocity_commands", "true"),
+                    ("p_gain", "12.0"),
+                    ("cmd_max", "6.0"),
                     ("initial_position", "0.0"),
                 ],
             )
@@ -188,7 +206,7 @@ def build_h2_world_sdf(urdf_path: Path | None = None, out_path: Path | None = No
 
     scene = ET.SubElement(world, "scene")
     ET.SubElement(scene, "ambient").text = "0.75 0.78 0.84 1"
-    ET.SubElement(scene, "background").text = "0.93 0.96 0.99 1"
+    ET.SubElement(scene, "background").text = "0.72 0.77 0.83 1"
     ET.SubElement(scene, "shadows").text = "true"
     ET.SubElement(scene, "grid").text = "true"
 
@@ -218,8 +236,8 @@ def build_h2_world_sdf(urdf_path: Path | None = None, out_path: Path | None = No
     ET.SubElement(vplane, "normal").text = "0 0 1"
     ET.SubElement(vplane, "size").text = "40 40"
     gmat = ET.SubElement(gvis, "material")
-    ET.SubElement(gmat, "ambient").text = "0.86 0.90 0.95 1"
-    ET.SubElement(gmat, "diffuse").text = "0.86 0.90 0.95 1"
+    ET.SubElement(gmat, "ambient").text = "0.48 0.53 0.60 1"
+    ET.SubElement(gmat, "diffuse").text = "0.48 0.53 0.60 1"
     ET.SubElement(gmat, "specular").text = "0.08 0.08 0.08 1"
 
     world.append(model)

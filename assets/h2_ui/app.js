@@ -188,8 +188,8 @@
     const floorGeo = new THREE.CircleGeometry(14, 64);
     floorGeo.rotateX(-Math.PI / 2);
     const floorMat = new THREE.MeshPhongMaterial({
-      color: isDark ? 0x0b1324 : 0xe2eaf5,
-      specular: isDark ? 0x0f172a : 0x334155,
+      color: isDark ? 0x0b1324 : 0x64748b,
+      specular: isDark ? 0x0f172a : 0x1e293b,
       shininess: isDark ? 12 : 22,
     });
     sceneFloor = new THREE.Mesh(floorGeo, floorMat);
@@ -199,8 +199,8 @@
     sceneGrid = new THREE.GridHelper(
       16,
       32,
-      isDark ? 0x38bdf8 : 0x94a3b8,
-      isDark ? 0x1e293b : 0xcbd5e1
+      isDark ? 0x38bdf8 : 0x334155,
+      isDark ? 0x1e293b : 0x475569
     );
     sceneGrid.position.y = 0.001;
     sceneGrid.material.transparent = true;
@@ -402,14 +402,14 @@
     controls.dampingFactor = 0.08;
     setCameraPreset('reset');
 
-    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+    scene.add(new THREE.AmbientLight(0xf1f5f9, 0.55));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.90);
     keyLight.position.set(2.5, 4.5, 3.5);
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.55);
+    const fillLight = new THREE.DirectionalLight(0xdbe4f0, 0.35);
     fillLight.position.set(-2.8, 2.2, 2.2);
     scene.add(fillLight);
-    const rimLight = new THREE.DirectionalLight(0xcbd5e1, 0.45);
+    const rimLight = new THREE.DirectionalLight(0xcbd5e1, 0.35);
     rimLight.position.set(0.0, 2.5, -3.2);
     scene.add(rimLight);
 

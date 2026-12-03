@@ -9,7 +9,7 @@
   --surface-hover: #e0f2fe;
   --hdr-bg: rgba(255, 255, 255, 0.90);
   --tabs-bg: #eef3fa;
-  --viewport-bg: radial-gradient(ellipse at 50% 28%, #ffffff 0%, #eaf1fc 58%, #d6e3f5 100%);
+  --viewport-bg: radial-gradient(ellipse at 50% 24%, #aeb9c9 0%, #8e9cb0 55%, #738297 100%);
   --input-bg: #f8fafc;
   --line: rgba(15, 23, 42, 0.12);
   --line-soft: rgba(15, 23, 42, 0.08);
