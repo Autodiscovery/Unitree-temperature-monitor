@@ -46,7 +46,7 @@
   let activeGroupFilter = 'all';
   let activeLogFilter = 'all';
   let activeTab = 'control';
-  let colorMode = 'avg';
+  let colorMode = 'real';
   let showPositions = true;
   let followPelvisTilt = true;
   let wireframeMode = false;
@@ -158,14 +158,60 @@
     return getTempColor(getMotorTemp(m));
   }
 
+  function getRealRobotStyle(linkName, materialName) {
+    if (materialName === 'dark') {
+      return { color: 0x2a3038, specular: 0x3b4554, shininess: 35 };
+    }
+    if (
+      linkName === 'pelvis' ||
+      linkName === 'torso_link' ||
+      linkName === 'head_pitch_link' ||
+      linkName === 'head_yaw_link'
+    ) {
+      return { color: 0xeef2f6, specular: 0x526071, shininess: 55 };
+    }
+    return { color: 0xdde3ec, specular: 0x4b5563, shininess: 50 };
+  }
+
   function applyMeshMaterial(mesh, state) {
     if (!mesh || !mesh.material) return;
     const m = mesh.userData.motorData;
-    const base = getMotorVisualColor(m);
-    const tempVal = getMotorTemp(m);
-    const baseEmissive = colorMode === 'fault'
-      ? ((m && m.motorstate) ? 0.45 : 0.08)
-      : (tempVal >= 65 ? 0.35 : 0.14);
+    const realStyle = getRealRobotStyle(mesh.userData.linkName, mesh.userData.materialName);
+    mesh.material.specular.setHex(realStyle.specular);
+    mesh.material.shininess = realStyle.shininess;
+
+    let base;
+    let emissiveColor;
+    let baseEmissive;
+
+    if (!m || colorMode === 'real') {
+      base = new THREE.Color(realStyle.color);
+      emissiveColor = new THREE.Color(0x000000);
+      baseEmissive = 0.0;
+      if (m && colorMode === 'real') {
+        const tempVal = getMotorTemp(m);
+        if (m.motorstate && m.motorstate !== 0) {
+          base.lerp(new THREE.Color(0xef4444), 0.55);
+          emissiveColor.setHex(0xef4444);
+          baseEmissive = 0.35;
+        } else if (tempVal >= 80) {
+          base.lerp(new THREE.Color(0xef4444), 0.50);
+          emissiveColor.setHex(0xef4444);
+          baseEmissive = 0.30;
+        } else if (tempVal >= 65) {
+          base.lerp(new THREE.Color(0xf59e0b), 0.38);
+          emissiveColor.setHex(0xf59e0b);
+          baseEmissive = 0.22;
+        }
+      }
+    } else {
+      base = getMotorVisualColor(m);
+      emissiveColor = base.clone();
+      const tempVal = getMotorTemp(m);
+      baseEmissive = colorMode === 'fault'
+        ? ((m && m.motorstate) ? 0.45 : 0.08)
+        : (tempVal >= 65 ? 0.35 : 0.14);
+    }
 
     if (state === 'selected') {
       mesh.material.color.copy(base.clone().lerp(new THREE.Color(1, 1, 1), 0.45));
@@ -173,22 +219,46 @@
       mesh.material.emissiveIntensity = 0.72;
     } else if (state === 'hover') {
       mesh.material.color.copy(base.clone().lerp(new THREE.Color(1, 1, 1), 0.25));
-      mesh.material.emissive.copy(base);
-      mesh.material.emissiveIntensity = 0.48;
+      if (colorMode === 'real' && baseEmissive === 0) {
+        mesh.material.emissive.setHex(0x38bdf8);
+        mesh.material.emissiveIntensity = 0.28;
+      } else {
+        mesh.material.emissive.copy(emissiveColor);
+        mesh.material.emissiveIntensity = Math.max(0.42, baseEmissive);
+      }
     } else {
       mesh.material.color.copy(base);
-      mesh.material.emissive.copy(base);
+      mesh.material.emissive.copy(emissiveColor);
       mesh.material.emissiveIntensity = baseEmissive;
     }
   }
 
   function refreshAllMeshColors() {
     Object.values(linkMeshes).forEach((mesh) => {
-      if (!mesh.userData.motorData) return;
       if (mesh === selectedMesh) applyMeshMaterial(mesh, 'selected');
       else if (mesh === hoveredMesh) applyMeshMaterial(mesh, 'hover');
       else applyMeshMaterial(mesh, 'normal');
     });
+  }
+
+  const COLOR_MODE_LABELS = {
+    real: 'Unitree H2 Finish (Warn ≥65°C)',
+    avg: 'Motor Temp (Avg °C)',
+    surface: 'Motor Temp (Surface °C)',
+    winding: 'Motor Temp (Winding °C)',
+    fault: 'Motor Fault State',
+  };
+
+  function setColorMode(nextMode) {
+    colorMode = nextMode || 'real';
+    document.querySelectorAll('#colorModeGroup .seg-btn').forEach((x) => {
+      x.classList.toggle('active', x.dataset.cmode === colorMode);
+    });
+    const heatBtn = document.getElementById('toggleHeatmapBtn');
+    if (heatBtn) heatBtn.classList.toggle('active', colorMode !== 'real');
+    const lbl = document.getElementById('legendLabel');
+    if (lbl) lbl.textContent = COLOR_MODE_LABELS[colorMode] || COLOR_MODE_LABELS.real;
+    refreshAllMeshColors();
   }
 
   function parseVec3(str, fallback) {
@@ -206,7 +276,7 @@
     for (let i = 0; i < linkEls.length; i++) {
       const el = linkEls[i];
       const name = el.getAttribute('name');
-      const entry = { name, visual: null, visualXyz: [0, 0, 0], visualRpy: [0, 0, 0] };
+      const entry = { name, visual: null, materialName: 'white', visualXyz: [0, 0, 0], visualRpy: [0, 0, 0] };
       const visual = el.getElementsByTagName('visual')[0];
       if (visual) {
         const vOrig = visual.getElementsByTagName('origin')[0];
@@ -217,6 +287,8 @@
         const geom = visual.getElementsByTagName('geometry')[0];
         const mesh = geom ? geom.getElementsByTagName('mesh')[0] : null;
         if (mesh) entry.visual = mesh.getAttribute('filename');
+        const matEl = visual.getElementsByTagName('material')[0];
+        if (matEl) entry.materialName = matEl.getAttribute('name') || 'white';
       }
       links[name] = entry;
     }
@@ -280,12 +352,15 @@
     controls.dampingFactor = 0.08;
     setCameraPreset('reset');
 
-    scene.add(new THREE.AmbientLight(0xdbeafe, 0.7));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 0.9);
-    keyLight.position.set(2.5, 4, 3);
+    scene.add(new THREE.AmbientLight(0xf8fafc, 0.78));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
+    keyLight.position.set(2.5, 4.2, 3.2);
     scene.add(keyLight);
-    const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.45);
-    rimLight.position.set(-2.5, 2.2, -2.5);
+    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.45);
+    fillLight.position.set(-2.5, 2.0, 2.0);
+    scene.add(fillLight);
+    const rimLight = new THREE.DirectionalLight(0xcbd5e1, 0.35);
+    rimLight.position.set(0.0, 2.5, -3.2);
     scene.add(rimLight);
 
     const grid = new THREE.GridHelper(6, 12, 0x38bdf8, 0x1e293b);
@@ -351,16 +426,18 @@
       try {
         const geo = await new Promise((res, rej) => loader.load(meshPath, res, undefined, rej));
         geo.computeVertexNormals();
-        const isStruct = !Object.values(motorMapping.motor_to_mesh || {}).includes(linkName);
+        const realStyle = getRealRobotStyle(linkName, link.materialName);
         const mat = new THREE.MeshPhongMaterial({
-          color: isStruct ? 0x475569 : 0x64748b,
-          specular: 0x222233,
-          shininess: 35,
+          color: realStyle.color,
+          specular: realStyle.specular,
+          shininess: realStyle.shininess,
           emissive: 0x000000,
-          emissiveIntensity: 0.2,
+          emissiveIntensity: 0.0,
         });
         const mesh = new THREE.Mesh(geo, mat);
         mesh.name = linkName;
+        mesh.userData.linkName = linkName;
+        mesh.userData.materialName = link.materialName || 'white';
         mesh.position.set(link.visualXyz[0], link.visualXyz[1], link.visualXyz[2]);
         mesh.rotation.set(link.visualRpy[0], link.visualRpy[1], link.visualRpy[2], 'ZYX');
         linkObjects[linkName].add(mesh);
@@ -1284,10 +1361,14 @@
     document.getElementById('colorModeGroup').addEventListener('click', (e) => {
       const b = e.target.closest('[data-cmode]');
       if (!b) return;
-      colorMode = b.dataset.cmode;
-      document.querySelectorAll('#colorModeGroup .seg-btn').forEach((x) => x.classList.toggle('active', x === b));
-      refreshAllMeshColors();
+      setColorMode(b.dataset.cmode);
     });
+    const toggleHeatmapBtn = document.getElementById('toggleHeatmapBtn');
+    if (toggleHeatmapBtn) {
+      toggleHeatmapBtn.addEventListener('click', () => {
+        setColorMode(colorMode === 'real' ? 'avg' : 'real');
+      });
+    }
     document.getElementById('togglePoseBtn').addEventListener('click', function () {
       showPositions = !showPositions;
       this.textContent = `Pose: ${showPositions ? 'ON' : 'OFF'}`;

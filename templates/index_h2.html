@@ -80,6 +80,7 @@
         <button class="mini-chip" data-cam-preset="side">Side</button>
         <button class="mini-chip" data-cam-preset="top">Top</button>
         <button class="mini-chip" id="resetCamBtn">Reset</button>
+        <button class="mini-chip" id="toggleHeatmapBtn" title="Toggle Thermal Heatmap Overlay vs Actual Unitree H2 Finish">Heatmap</button>
         <button class="mini-chip" id="toggleJoyBtn" title="Show/Hide Touch Joystick">Joystick</button>
       </div>
 
@@ -98,7 +99,7 @@
         </div>
         <div class="hud-card">
           <div style="display:flex;justify-content:space-between;font-size:0.7rem;font-weight:700;">
-            <span id="legendLabel">Motor Temp (Avg °C)</span>
+            <span id="legendLabel">Unitree H2 Finish (Warn ≥65°C)</span>
             <span class="mono" id="hudMaxTemp">--°C</span>
           </div>
           <div class="temp-bar"></div>
@@ -390,7 +391,8 @@
             </div>
             <div class="field-row">
               <div class="seg-group" id="colorModeGroup">
-                <button class="seg-btn active" data-cmode="avg">Avg</button>
+                <button class="seg-btn active" data-cmode="real">Real H2</button>
+                <button class="seg-btn" data-cmode="avg">Avg</button>
                 <button class="seg-btn" data-cmode="surface">Surf</button>
                 <button class="seg-btn" data-cmode="winding">Wind</button>
                 <button class="seg-btn" data-cmode="fault">Fault</button>
