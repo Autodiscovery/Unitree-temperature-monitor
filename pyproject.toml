@@ -1,11 +1,26 @@
 [project]
-name = "Unitree-G1-Temperature-Monitor-dashboard"
-version = "0.1.0"
-description = "Real-time web dashboard for monitoring Unitree G1 robot motor temperature and show current positions"
+name = "Unitree-H2-Status-Console"
+version = "0.2.0"
+description = "Real-time 3D web status monitor and safety-interlocked command console for Unitree H2 EDU (and G1/H1)"
 readme = "README.md"
 requires-python = ">=3.12"
 dependencies = [
-    "flask==3.0.0",
+    "flask>=3.0.0",
+    "psutil>=5.9.0",
+    "pyyaml>=6.0",
+]
+
+[project.optional-dependencies]
+realtime = [
     "flask-socketio==5.3.5",
     "python-socketio==5.10.0",
+    "simple-websocket>=1.0.0",
 ]
+dev = [
+    "pytest>=7.4.0",
+    "matplotlib>=3.6.0",
+]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]
+norecursedirs = ["background information", ".git", ".venv", "assets", "docs", "tools", "reports"]
