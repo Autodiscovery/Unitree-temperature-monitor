@@ -915,9 +915,14 @@
     renderMotorList();
     renderMotorInspector();
 
-    // Header status pills
+    // Header status pills & dry-run banner
+    const dryBanner = document.getElementById('dryRunBanner');
+    if (dryBanner) dryBanner.classList.toggle('hidden', !st.dry_run);
     const trPill = document.getElementById('transportPill');
-    if (trPill) trPill.textContent = (st.transport || 'sim').toUpperCase();
+    if (trPill) {
+      const trText = (st.transport || 'sim').toUpperCase();
+      trPill.textContent = st.dry_run ? `${trText} · DRY-RUN` : trText;
+    }
 
     const ddsPill = document.getElementById('ddsPill');
     const ddsDot = document.getElementById('ddsDot');

@@ -61,6 +61,9 @@
   </header>
 
   <!-- Alert Banners -->
+  <div class="banner banner-dryrun hidden" id="dryRunBanner" role="status">
+    <span>DRY-RUN MODE ACTIVE: Live robot telemetry is streaming, but all motion, RPC, RC, and hand write commands are intercepted and NOT sent to hardware.</span>
+  </div>
   <div class="banner banner-estop hidden" id="estopBanner" role="alert">
     <span id="estopBannerText">E-STOP LATCHED: Velocity, Stand-Up, Dance, and Zero-Torque are blocked.</span>
     <button class="btn inline primary" id="releaseEstopBtn">Release E-Stop</button>

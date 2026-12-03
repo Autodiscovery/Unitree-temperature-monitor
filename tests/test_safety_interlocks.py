@@ -161,3 +161,47 @@ def test_thermal_and_battery_hysteresis_alerts():
     assert bm.update({"soc": 21, "cell_delta_mv": 20}) == []  # hysteresis holds warn until > 22%
     assert bm.update({"soc": 23, "cell_delta_mv": 95})[0][0] == "info"
     assert bm.imbalance_warn is True
+
+
+@pytest.mark.req("REQ-006")
+def test_dry_run_mode_allows_readonly_and_blocks_all_hardware_writes():
+    """In --dry-run mode, read-only GET RPCs pass while every mutating write packet is suppressed."""
+    from h2_monitor.controller import H2DashboardController
+    from h2_monitor.transports.sim_transport import SimTransport
+
+    tr = SimTransport()
+    tx_calls = []
+    rc_calls = []
+    hand_calls = []
+
+    orig_api = tr.send_api_request
+    tr.send_api_request = lambda svc, aid, req_id, parameter="", noreply=False: (
+        tx_calls.append((svc, aid, parameter)) or orig_api(svc, aid, req_id, parameter=parameter, noreply=noreply)
+    )
+    tr.send_rc_frame = lambda *args: rc_calls.append(args)
+    tr.send_hand_positions = lambda *args: hand_calls.append(args) or True
+
+    ctrl = H2DashboardController(transport=tr, dry_run=True)
+    ctrl.start(start_threads=False)
+    ctrl.safety.fsm_id = 601
+
+    # Read-only query MUST be transmitted
+    ro = ctrl._send_rpc("sport", 7001, "GetFsmId", "{}", bg_poll=True)
+    assert ro["ok"] and not ro.get("dry_run")
+    assert len(tx_calls) == 1 and tx_calls[0][:2] == ("sport", 7001)
+
+    # All mutating actions MUST be intercepted with zero transport writes
+    r_fsm = ctrl.cmd_set_fsm(4)
+    r_arm = ctrl.cmd_arm_action(26)
+    r_rc = ctrl.cmd_rc("kungfu_mode", confirmed=True)
+    r_hand = ctrl.cmd_hand("both", preset="open")
+    r_vel = ctrl.cmd_set_velocity(0.25, 0.0, 0.0)
+
+    for res in (r_fsm, r_arm, r_rc, r_hand, r_vel):
+        assert res["ok"] is True, res
+        assert res["dry_run"] is True, res
+
+    assert len(tx_calls) == 1  # still only the single read-only GetFsmId call
+    assert rc_calls == []
+    assert hand_calls == []
+    ctrl.shutdown()

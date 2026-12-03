@@ -70,6 +70,7 @@ def create_app(
     port: int = H2_PORT,
     start_threads: bool = True,
     transport_override: BaseTransport | None = None,
+    dry_run: bool = False,
 ) -> tuple[Flask, Any, H2DashboardController]:
     """Create Flask app, optional SocketIO instance, and H2DashboardController."""
     rtype = robot_type.upper()
@@ -113,6 +114,7 @@ def create_app(
         interface=interface,
         safety_config=SafetyConfig(),
         broadcast_cb=_broadcast,
+        dry_run=dry_run,
     )
     ctrl.start(start_threads=start_threads)
     app.extensions["h2_controller"] = ctrl
@@ -132,6 +134,7 @@ def create_app(
             "interface": interface,
             "transport": st["transport"],
             "simulate": st["simulate"],
+            "dry_run": st["dry_run"],
             "dds_connected": st["dds_connected"],
             "dds_hz": st["dds_hz"],
             "motors_reporting": len(ctrl.get_status_payload()["temperatures"]),
@@ -144,6 +147,7 @@ def create_app(
         return jsonify({
             "robot_type": rtype,
             "transport": ctrl.transport.name,
+            "dry_run": ctrl.dry_run,
             "socketio_enabled": socketio is not None,
             "sse_url": "/api/stream",
             "limits": ctrl.safety.status_dict()["limits"],
@@ -525,6 +529,8 @@ def main(argv: list[str] | None = None) -> None:
     parser.add_argument("--host", type=str, default=H2_HOST, help="Bind host address (default: 0.0.0.0)")
     parser.add_argument("--port", "-p", type=int, default=H2_PORT, help="HTTP/WebSocket port (default: 8084)")
     parser.add_argument("--simulate", action="store_true", help="Shortcut for --transport sim")
+    parser.add_argument("--dry-run", action="store_true",
+                        help="Live read-only telemetry; intercept and log all motion/RPC/RC/hand writes without transmitting to hardware")
     parser.add_argument("--transport", "-t", type=str, choices=["auto", "sim", "ros2", "sdk2"], default="auto",
                         help="Backend transport (default: auto)")
     parser.add_argument("--domain", type=int, default=0, help="DDS / ROS_DOMAIN_ID (default: 0)")
@@ -538,6 +544,7 @@ def main(argv: list[str] | None = None) -> None:
         domain_id=args.domain,
         port=args.port,
         start_threads=True,
+        dry_run=args.dry_run,
     )
 
     for sig in (signal.SIGINT, signal.SIGTERM):
@@ -549,6 +556,8 @@ def main(argv: list[str] | None = None) -> None:
     print(f"  Local URL   : http://localhost:{args.port}")
     print(f"  PC2 URL     : http://192.168.123.162:{args.port}")
     print(f"  Transport   : {ctrl.transport.name.upper()} (iface={args.interface}, domain={args.domain})")
+    if ctrl.dry_run:
+        print("  Mode        : DRY-RUN (Read-Only Telemetry, NO hardware writes transmitted)")
     print(f"  Realtime    : {'Socket.IO + SSE' if socketio is not None else 'SSE + HTTP'}")
     print("=" * 62 + "\n")
 

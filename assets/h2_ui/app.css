@@ -348,6 +348,7 @@ header.bar {
   font-size: 0.82rem;
   border-bottom: 1px solid rgba(255, 255, 255, 0.16);
 }
+.banner-dryrun { background: #0369a1; color: #f0f9ff; }
 .banner-estop { background: #be123c; color: #fff; }
 .banner-alert { background: #d97706; color: #fffbeb; }
 .banner-alert[data-level="critical"] { background: #dc2626; }

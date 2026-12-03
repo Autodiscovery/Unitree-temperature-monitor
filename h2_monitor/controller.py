@@ -145,6 +145,25 @@ def collect_pc2_metrics() -> dict[str, Any]:
     return info
 
 
+READONLY_RPCS: frozenset[tuple[str, int]] = frozenset({
+    ("sport", 7001),
+    ("sport", 7002),
+    ("sport", 7003),
+    ("sport", 7004),
+    ("sport", 7005),
+    ("sport", 7006),
+    ("sport", 7007),
+    ("sport", 7008),
+    ("arm", 7107),
+    ("voice", 1005),
+    ("motion_switcher", 1001),
+    ("motion_switcher", 1005),
+    ("robot_state", 1003),
+    ("robot_state", 1005),
+    ("robot_state", 1006),
+})
+
+
 class H2DashboardController:
     """Coordinates telemetry, safety interlocks, RPC tracking, RC & hand sequences."""
 
@@ -154,9 +173,11 @@ class H2DashboardController:
         interface: str = "eth0",
         safety_config: SafetyConfig | None = None,
         broadcast_cb=None,
+        dry_run: bool = False,
     ):
         self.transport = transport
         self.interface = interface
+        self.dry_run = bool(dry_run)
         self.safety = SafetyInterlock(safety_config)
         self.tracker = RequestTracker(reply_timeout=self.safety.cfg.reply_timeout)
         self.thermal = ThermalMonitor(
@@ -250,7 +271,8 @@ class H2DashboardController:
                 t = Thread(target=fn, daemon=True, name=name)
                 t.start()
                 self._threads.append(t)
-        self.events.add(f"H2 Dashboard started (transport={self.transport.name}, iface={self.interface})", "info", "system")
+        dry_note = ", DRY-RUN" if self.dry_run else ""
+        self.events.add(f"H2 Dashboard started (transport={self.transport.name}, iface={self.interface}{dry_note})", "info", "system")
 
     def shutdown(self) -> None:
         self._stop_ev.set()
@@ -390,6 +412,15 @@ class H2DashboardController:
         bg_poll: bool = False,
     ) -> dict[str, Any]:
         req_id = self.tracker.next_id()
+        if self.dry_run and (service, int(api_id)) not in READONLY_RPCS:
+            self.events.add(
+                f"[DRY-RUN] Suppressed {service}:{api_id} ({label}) param={parameter or '{}'}",
+                "warn",
+                "dry_run",
+            )
+            with self._lock:
+                self._state_dirty = True
+            return {"ok": True, "dry_run": True, "service": service, "api_id": api_id, "req_id": req_id, "label": label}
         if not noreply:
             self.tracker.register(service, api_id, label, req_id=req_id, meta={"bg_poll": bg_poll})
         ok = self.transport.send_api_request(service, api_id, req_id, parameter=parameter, noreply=noreply)
@@ -480,12 +511,13 @@ class H2DashboardController:
                 lx, ly, rx, ry = self._rc_sticks["lx"], self._rc_sticks["ly"], self._rc_sticks["rx"], self._rc_sticks["ry"]
                 keys = (self._rc_seq_mask | self._rc_raw_mask) & 0xFFFF
             active = (keys != 0) or any(abs(v) > 1e-3 for v in (lx, ly, rx, ry))
-            if active:
-                self.transport.send_rc_frame(lx, ly, rx, ry, keys)
-                tail_zero_frames = 8
-            elif tail_zero_frames > 0:
-                self.transport.send_rc_frame(0.0, 0.0, 0.0, 0.0, 0)
-                tail_zero_frames -= 1
+            if not self.dry_run:
+                if active:
+                    self.transport.send_rc_frame(lx, ly, rx, ry, keys)
+                    tail_zero_frames = 8
+                elif tail_zero_frames > 0:
+                    self.transport.send_rc_frame(0.0, 0.0, 0.0, 0.0, 0)
+                    tail_zero_frames -= 1
             time.sleep(period)
 
     def _dispatch_confirmed_stop(self, reason: str) -> dict[str, Any]:
@@ -513,7 +545,7 @@ class H2DashboardController:
             return {"ok": False, "error": reason, "blocked": True}
         fname = H2_FSM_MODES.get(fid, {}).get("name", self._dynamic_fsms.get(fid, f"FSM {fid}"))
         res = self._send_rpc("sport", SPORT_API_SET_FSM_ID, f"SetFsmId({fid}: {fname})", build_set_fsm_payload(fid))
-        if res.get("ok"):
+        if res.get("ok") and not res.get("dry_run"):
             self.safety.mark_fsm_sent(fid, res["req_id"])
             if fid not in (601, 701, 703):
                 # Ensure zero velocity when leaving locomotion
@@ -720,6 +752,17 @@ class H2DashboardController:
         if transport == "sdk" and "arm_action_id" in spec:
             return self.cmd_arm_action(spec["arm_action_id"])
 
+        if self.dry_run:
+            if not bypass_log:
+                self.events.add(
+                    f"[DRY-RUN] Suppressed RC '{spec['label']}' ({spec['combo']})",
+                    "warn",
+                    "dry_run",
+                )
+            with self._lock:
+                self._state_dirty = True
+            return {"ok": True, "dry_run": True, "command": cid, "label": spec["label"], "combo": spec["combo"], "duration": 0.0}
+
         keys = spec["keys"]
         mode = spec["mode"]
         if mode == "double_click":
@@ -857,6 +900,12 @@ class H2DashboardController:
         else:
             return {"ok": False, "error": "Provide either 'preset' or 'positions'"}
 
+        if self.dry_run:
+            self.events.add(f"[DRY-RUN] Suppressed BrainCo hands ({s}): {label} @ speed {spd:.1f}", "warn", "dry_run")
+            with self._lock:
+                self._state_dirty = True
+            return {"ok": True, "dry_run": True, "side": s, "label": label, "positions": stages[-1], "speed": round(spd, 2)}
+
         sides = ["left", "right"] if s == "both" else [s]
         with self._lock:
             tokens = {}
@@ -890,6 +939,9 @@ class H2DashboardController:
         act = str(action or "").lower()
         if act not in ("start", "stop"):
             return {"ok": False, "error": "action must be 'start' or 'stop'"}
+        if self.dry_run:
+            self.events.add(f"[DRY-RUN] Suppressed BrainCo hand service action '{act}'", "warn", "dry_run")
+            return {"ok": True, "dry_run": True, "action": act}
         return self.transport.manage_hand_service(act)
 
     # ------------------------------------------------------------------ Payload & SSE Queries
@@ -964,6 +1016,7 @@ class H2DashboardController:
             "robot_type": "H2",
             "transport": self.transport.name,
             "simulate": bool(tel.get("simulate")),
+            "dry_run": self.dry_run,
             "interface": self.interface,
             "dds_connected": bool(tel.get("dds_connected")),
             "dds_hz": float(tel.get("dds_hz", 0.0)),
