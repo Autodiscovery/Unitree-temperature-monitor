@@ -77,6 +77,7 @@
   <main class="layout">
     <!-- 3D Viewport -->
     <section class="viewport" aria-label="3D Robot View">
+      <div class="viewport-3d">
       <div id="canvas-container"></div>
 
       <div class="view-cam-bar">
@@ -143,10 +144,13 @@
         </div>
         <div class="joy-note">Hold &amp; drag · Release to stop</div>
       </div>
+      </div>
+      <div class="split-cam-slot" id="splitCamSlot"></div>
     </section>
 
     <!-- Right Tabbed Operator Dock -->
     <aside class="dock" id="operatorDock">
+      <div class="dock-cam-slot" id="dockCamSlot"></div>
       <nav class="tabs" role="tablist" id="dockTabs">
         <button class="tab" role="tab" data-tab="control" aria-selected="true">Control</button>
         <button class="tab" role="tab" data-tab="actions" aria-selected="false">Actions</button>
@@ -470,31 +474,38 @@
     </aside>
   </main>
 
-  <!-- Floating Camera Popup -->
-  <div class="popup" id="cameraPopup" role="dialog" aria-label="H2 Head Camera Feed" style="top:76px;left:18px;">
+  <!-- Camera Feed Panel (Dock / Split / Movable Float) -->
+  <div class="popup" id="cameraPopup" data-cam-mode="dock" role="dialog" aria-label="H2 Head Camera Feed">
     <div class="popup-head" id="cameraDragHandle">
-      <div style="display:flex;align-items:center;gap:8px;">
+      <div class="cam-head-info">
         <span class="dot ok" id="camLiveDot"></span>
-        <strong>H2 Head Camera</strong>
+        <strong>Head Cam</strong>
         <span class="mono card-sub" id="camMetaText">--</span>
       </div>
-      <button class="close-btn" id="camCloseBtn" aria-label="Close Camera">×</button>
+      <div class="cam-head-actions">
+        <div class="cam-mode-group" role="group" aria-label="Camera layout mode">
+          <button class="cam-mode-btn active" data-cam-mode="dock" title="Pin inside right sidebar (no 3D overlap)">Dock</button>
+          <button class="cam-mode-btn" data-cam-mode="split" title="Side-by-side 3D + Camera view">Split</button>
+          <button class="cam-mode-btn" data-cam-mode="float" title="Movable &amp; resizable floating window">Float</button>
+        </div>
+        <button class="close-btn" id="camCloseBtn" aria-label="Close Camera">×</button>
+      </div>
     </div>
     <div class="popup-body">
-      <div class="field-row">
-        <select id="camFpsSelect" style="max-width:105px;">
+      <div class="cam-stage" id="camStage">
+        <img id="cameraStreamImg" alt="Unitree H2 Head Camera">
+        <div class="cam-overlay" id="camOverlayMsg"><span id="camOverlayText">Connecting to head camera...</span></div>
+      </div>
+      <div class="cam-bar">
+        <select id="camFpsSelect" style="max-width:86px;">
           <option value="5">5 FPS</option>
           <option value="10">10 FPS</option>
           <option value="15" selected>15 FPS</option>
           <option value="25">25 FPS</option>
         </select>
         <button class="btn inline" id="camPauseBtn">Pause</button>
-        <button class="btn inline" id="camSnapshotBtn">Snapshot</button>
+        <button class="btn inline" id="camSnapshotBtn">Snap</button>
         <button class="btn inline" id="camFullscreenBtn">Full</button>
-      </div>
-      <div class="cam-stage" id="camStage">
-        <img id="cameraStreamImg" alt="Unitree H2 Head Camera">
-        <div class="cam-overlay" id="camOverlayMsg"><span id="camOverlayText">Connecting to head camera...</span></div>
       </div>
     </div>
   </div>

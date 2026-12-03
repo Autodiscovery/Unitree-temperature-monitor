@@ -57,7 +57,7 @@
         </visual>
       </link>
     </model>
-    <model name="landmark_left">
+    <model name="landmark_ne">
       <static>true</static>
       <pose>3.5 1.2 0.75 0 0 0</pose>
       <link name="link">
@@ -74,7 +74,7 @@
         </visual>
       </link>
     </model>
-    <model name="landmark_right">
+    <model name="landmark_se">
       <static>true</static>
       <pose>3.5 -1.2 0.75 0 0 0</pose>
       <link name="link">
@@ -87,6 +87,91 @@
           <material>
             <ambient>0.96 0.62 0.04 1</ambient>
             <diffuse>0.96 0.62 0.04 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="landmark_n">
+      <static>true</static>
+      <pose>0.0 3.8 0.75 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.35 0.35 1.5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.06 0.73 0.51 1</ambient>
+            <diffuse>0.06 0.73 0.51 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="landmark_s">
+      <static>true</static>
+      <pose>0.0 -3.8 0.75 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.35 0.35 1.5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.94 0.27 0.27 1</ambient>
+            <diffuse>0.94 0.27 0.27 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="landmark_w">
+      <static>true</static>
+      <pose>-3.5 0.0 0.75 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.35 0.35 1.5</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.55 0.36 0.96 1</ambient>
+            <diffuse>0.55 0.36 0.96 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="ground_strip_x">
+      <static>true</static>
+      <pose>0 0 0.002 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>14.0 0.08 0.004</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.28 0.36 0.48 1</ambient>
+            <diffuse>0.28 0.36 0.48 1</diffuse>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="ground_strip_y">
+      <static>true</static>
+      <pose>0 0 0.002 0 0 0</pose>
+      <link name="link">
+        <visual name="visual">
+          <geometry>
+            <box>
+              <size>0.08 14.0 0.004</size>
+            </box>
+          </geometry>
+          <material>
+            <ambient>0.36 0.42 0.52 1</ambient>
+            <diffuse>0.36 0.42 0.52 1</diffuse>
           </material>
         </visual>
       </link>
@@ -1066,7 +1151,7 @@
         <sensor name="head_camera" type="camera">
           <pose>0.0867 0.030 0.010 0 0 0</pose>
           <always_on>1</always_on>
-          <update_rate>15</update_rate>
+          <update_rate>10</update_rate>
           <visualize>true</visualize>
           <topic>/camera/image_raw</topic>
           <camera>

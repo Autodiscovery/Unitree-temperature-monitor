@@ -1659,7 +1659,96 @@
     const camOverlayText = document.getElementById('camOverlayText');
     const camMetaText = document.getElementById('camMetaText');
     const camLiveDot = document.getElementById('camLiveDot');
+    const viewportEl = document.querySelector('section.viewport');
+    const dockCamSlot = document.getElementById('dockCamSlot');
+    const splitCamSlot = document.getElementById('splitCamSlot');
     let camInfoTimer = null;
+    let camMode = 'dock';
+    try {
+      const savedCamMode = localStorage.getItem('h2_cam_mode');
+      if (savedCamMode === 'dock' || savedCamMode === 'split' || savedCamMode === 'float') {
+        camMode = savedCamMode;
+      }
+    } catch (_) {}
+
+    function makeDraggable(popupEl, handleEl, storageKey, canDragFn) {
+      if (!popupEl || !handleEl) return;
+      if (storageKey) {
+        try {
+          const saved = JSON.parse(localStorage.getItem(storageKey) || 'null');
+          if (saved && Number.isFinite(saved.left) && Number.isFinite(saved.top)) {
+            popupEl.style.left = `${Math.max(8, Math.min(window.innerWidth - 160, saved.left))}px`;
+            popupEl.style.top = `${Math.max(54, Math.min(window.innerHeight - 100, saved.top))}px`;
+            popupEl.style.right = 'auto';
+          }
+        } catch (_) {}
+      }
+      let drag = null;
+      handleEl.addEventListener('pointerdown', (e) => {
+        if (canDragFn && !canDragFn()) return;
+        if (e.target.closest('button, select, input, a')) return;
+        const rect = popupEl.getBoundingClientRect();
+        drag = { dx: e.clientX - rect.left, dy: e.clientY - rect.top };
+        popupEl.style.right = 'auto';
+        popupEl.style.left = `${rect.left}px`;
+        popupEl.style.top = `${rect.top}px`;
+        handleEl.setPointerCapture?.(e.pointerId);
+        e.preventDefault();
+      });
+      handleEl.addEventListener('pointermove', (e) => {
+        if (!drag) return;
+        const maxX = Math.max(8, window.innerWidth - Math.min(popupEl.offsetWidth || 260, window.innerWidth - 16) - 8);
+        const maxY = Math.max(54, window.innerHeight - 70);
+        const nx = Math.max(8, Math.min(maxX, e.clientX - drag.dx));
+        const ny = Math.max(54, Math.min(maxY, e.clientY - drag.dy));
+        popupEl.style.left = `${nx}px`;
+        popupEl.style.top = `${ny}px`;
+      });
+      const endDrag = () => {
+        if (!drag) return;
+        drag = null;
+        if (storageKey) {
+          try {
+            const r = popupEl.getBoundingClientRect();
+            localStorage.setItem(storageKey, JSON.stringify({ left: Math.round(r.left), top: Math.round(r.top) }));
+          } catch (_) {}
+        }
+      };
+      handleEl.addEventListener('pointerup', endDrag);
+      handleEl.addEventListener('pointercancel', endDrag);
+    }
+
+    function applyCameraMode(mode) {
+      if (mode !== 'dock' && mode !== 'split' && mode !== 'float') mode = 'dock';
+      camMode = mode;
+      try { localStorage.setItem('h2_cam_mode', mode); } catch (_) {}
+      camPopup.setAttribute('data-cam-mode', mode);
+      camPopup.querySelectorAll('.cam-mode-btn').forEach((b) => {
+        b.classList.toggle('active', b.dataset.camMode === mode);
+      });
+      if (mode === 'dock' && dockCamSlot) {
+        dockCamSlot.appendChild(camPopup);
+      } else if (mode === 'split' && splitCamSlot) {
+        splitCamSlot.appendChild(camPopup);
+      } else {
+        document.body.appendChild(camPopup);
+      }
+      if (viewportEl) {
+        viewportEl.classList.toggle('cam-split', cameraOpen && mode === 'split');
+      }
+      requestAnimationFrame(() => resizeRenderer());
+    }
+
+    makeDraggable(camPopup, document.getElementById('cameraDragHandle'), 'h2_cam_float_pos', () => camMode === 'float');
+    makeDraggable(document.getElementById('remotePopup'), document.getElementById('remoteDragHandle'), 'h2_rc_float_pos', () => true);
+
+    camPopup.querySelectorAll('.cam-mode-btn').forEach((btn) => {
+      btn.addEventListener('click', (e) => {
+        e.stopPropagation();
+        applyCameraMode(btn.dataset.camMode);
+      });
+    });
+    applyCameraMode(camMode);
 
     const refreshCamMeta = async () => {
       try {
@@ -1710,6 +1799,7 @@
       cameraOpen = !cameraOpen;
       camPopup.classList.toggle('open', cameraOpen);
       document.getElementById('cameraToggleBtn').classList.toggle('active', cameraOpen);
+      applyCameraMode(camMode);
       if (cameraOpen) startCam();
       else {
         stopCamMeta();
@@ -1720,6 +1810,7 @@
       cameraOpen = false;
       camPopup.classList.remove('open');
       document.getElementById('cameraToggleBtn').classList.remove('active');
+      applyCameraMode(camMode);
       stopCamMeta();
       camImg.removeAttribute('src');
     });

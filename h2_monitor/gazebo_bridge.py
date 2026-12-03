@@ -93,7 +93,9 @@ class GazeboH2Bridge:
             for idx, jname in enumerate(MOTOR_JOINT_NAMES)
         }
         self._cam_lock = Lock()
+        self._latest_raw: tuple[int, int, bytes, float] | None = None
         self._latest_cam: tuple[int, int, bytes, bytes, float] | None = None
+        self._encoded_ts: float = 0.0
         self._node.subscribe(GzImage, "/camera/image_raw", self._on_gz_image)
 
         self._last_pose: tuple[float, float, float, float, float, float] | None = None
@@ -158,26 +160,37 @@ class GazeboH2Bridge:
     def _on_gz_image(self, msg: Any) -> None:
         w, h = int(msg.width), int(msg.height)
         raw = bytes(msg.data)
-        if w <= 0 or h <= 0 or len(raw) < w * h * 3:
+        need = w * h * 3
+        if w <= 0 or h <= 0 or len(raw) < need:
             return
+        with self._cam_lock:
+            self._latest_raw = (w, h, raw[:need], time.monotonic())
+
+    def get_latest_camera_frame(self, max_age: float = 1.0) -> tuple[int, int, bytes, bytes, float] | None:
+        with self._cam_lock:
+            raw_item = self._latest_raw
+            cached = self._latest_cam
+            encoded_ts = self._encoded_ts
+        if raw_item is None:
+            return None
+        w, h, raw, raw_ts = raw_item
+        if (time.monotonic() - raw_ts) > max_age:
+            return None
+        if cached is not None and encoded_ts == raw_ts:
+            return cached
         try:
             from PIL import Image as PilImage
-            im = PilImage.frombytes("RGB", (w, h), raw[: w * h * 3])
+            im = PilImage.frombytes("RGB", (w, h), raw)
             buf = io.BytesIO()
             im.save(buf, format="JPEG", quality=80)
             jpeg = buf.getvalue()
         except Exception:
-            return
+            return None
+        frame = (w, h, raw, jpeg, raw_ts)
         with self._cam_lock:
-            self._latest_cam = (w, h, raw[: w * h * 3], jpeg, time.monotonic())
-
-    def get_latest_camera_frame(self, max_age: float = 1.0) -> tuple[int, int, bytes, bytes, float] | None:
-        with self._cam_lock:
-            if self._latest_cam is None:
-                return None
-            if (time.monotonic() - self._latest_cam[4]) > max_age:
-                return None
-            return self._latest_cam
+            self._latest_cam = frame
+            self._encoded_ts = raw_ts
+        return frame
 
     def close(self) -> None:
         self._stop_event.set()

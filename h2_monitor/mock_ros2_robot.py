@@ -33,6 +33,7 @@ def main() -> None:
 
     try:
         import rclpy
+        from rclpy.qos import qos_profile_sensor_data
         from rclpy.signals import SignalHandlerOptions
         from sensor_msgs.msg import CompressedImage, Image as RosImage, JointState
         from std_msgs.msg import String as RosString
@@ -58,8 +59,8 @@ def main() -> None:
 
     tel_pub = node.create_publisher(RosString, "/h2_sim/telemetry", 10)
     joint_pub = node.create_publisher(JointState, "/joint_states", 10)
-    cam_raw_pub = node.create_publisher(RosImage, "/camera/image_raw", 5)
-    cam_comp_pub = node.create_publisher(CompressedImage, "/camera/image_raw/compressed", 5)
+    cam_raw_pub = node.create_publisher(RosImage, "/camera/image_raw", qos_profile_sensor_data)
+    cam_comp_pub = node.create_publisher(CompressedImage, "/camera/image_raw/compressed", qos_profile_sensor_data)
     resp_pubs = {}
     json_resp_pubs = {}
 
@@ -143,7 +144,7 @@ def main() -> None:
             cmsg.header.stamp = now_msg
             cmsg.header.frame_id = "camera"
             cmsg.format = "jpeg"
-            cmsg.data = list(jpeg_bytes)
+            cmsg.data.frombytes(jpeg_bytes)
             cam_comp_pub.publish(cmsg)
 
             rmsg = RosImage()
@@ -154,7 +155,7 @@ def main() -> None:
             rmsg.encoding = "rgb8"
             rmsg.is_bigendian = False
             rmsg.step = cw * 3
-            rmsg.data = list(rgb_bytes)
+            rmsg.data.frombytes(rgb_bytes)
             cam_raw_pub.publish(rmsg)
 
     node.create_timer(period, _tick)

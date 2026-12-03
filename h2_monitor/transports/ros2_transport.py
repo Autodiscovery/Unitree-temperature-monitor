@@ -194,6 +194,7 @@ class Ros2Transport(BaseTransport):
         self._cam_lock = Lock()
         self._cam_jpeg: bytes | None = None
         self._cam_ts = 0.0
+        self._cam_comp_ts = 0.0
         self._cam_w: int | None = None
         self._cam_h: int | None = None
         self._cam_fps = 0.0
@@ -544,13 +545,14 @@ class Ros2Transport(BaseTransport):
             self._cam_fps = round(0.7 * self._cam_fps + 0.3 * (1.0 / dt), 1) if self._cam_ts else 10.0
             self._cam_jpeg = buf
             self._cam_ts = now
+            self._cam_comp_ts = now
             self._cam_w = self._cam_w or 640
             self._cam_h = self._cam_h or 480
 
     def _on_raw_image(self, msg: Any) -> None:
         now = time.monotonic()
         with self._cam_lock:
-            if (now - self._cam_ts) < 0.08:
+            if (now - self._cam_comp_ts) < 1.0 or (now - self._cam_ts) < 0.08:
                 return
         w, h = int(msg.width), int(msg.height)
         enc = str(getattr(msg, "encoding", "rgb8")).lower()

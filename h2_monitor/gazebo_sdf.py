@@ -160,7 +160,7 @@ def build_h2_world_sdf(urdf_path: Path | None = None, out_path: Path | None = No
             sensor = ET.SubElement(link, "sensor", {"name": "head_camera", "type": "camera"})
             ET.SubElement(sensor, "pose").text = "0.0867 0.030 0.010 0 0 0"
             ET.SubElement(sensor, "always_on").text = "1"
-            ET.SubElement(sensor, "update_rate").text = "15"
+            ET.SubElement(sensor, "update_rate").text = "10"
             ET.SubElement(sensor, "visualize").text = "true"
             ET.SubElement(sensor, "topic").text = "/camera/image_raw"
             cam = ET.SubElement(sensor, "camera")
@@ -264,8 +264,11 @@ def build_h2_world_sdf(urdf_path: Path | None = None, out_path: Path | None = No
     ET.SubElement(gmat, "specular").text = "0.08 0.08 0.08 1"
 
     for pname, ppose, prgba in (
-        ("landmark_left", "3.5 1.2 0.75 0 0 0", "0.06 0.65 0.91 1"),
-        ("landmark_right", "3.5 -1.2 0.75 0 0 0", "0.96 0.62 0.04 1"),
+        ("landmark_ne", "3.5 1.2 0.75 0 0 0", "0.06 0.65 0.91 1"),
+        ("landmark_se", "3.5 -1.2 0.75 0 0 0", "0.96 0.62 0.04 1"),
+        ("landmark_n", "0.0 3.8 0.75 0 0 0", "0.06 0.73 0.51 1"),
+        ("landmark_s", "0.0 -3.8 0.75 0 0 0", "0.94 0.27 0.27 1"),
+        ("landmark_w", "-3.5 0.0 0.75 0 0 0", "0.55 0.36 0.96 1"),
     ):
         pm = ET.SubElement(world, "model", {"name": pname})
         ET.SubElement(pm, "static").text = "true"
@@ -277,6 +280,21 @@ def build_h2_world_sdf(urdf_path: Path | None = None, out_path: Path | None = No
         pmat = ET.SubElement(pvis, "material")
         ET.SubElement(pmat, "ambient").text = prgba
         ET.SubElement(pmat, "diffuse").text = prgba
+
+    for sname, spose, ssize, srgba in (
+        ("ground_strip_x", "0 0 0.002 0 0 0", "14.0 0.08 0.004", "0.28 0.36 0.48 1"),
+        ("ground_strip_y", "0 0 0.002 0 0 0", "0.08 14.0 0.004", "0.36 0.42 0.52 1"),
+    ):
+        sm = ET.SubElement(world, "model", {"name": sname})
+        ET.SubElement(sm, "static").text = "true"
+        ET.SubElement(sm, "pose").text = spose
+        sl = ET.SubElement(sm, "link", {"name": "link"})
+        svis = ET.SubElement(sl, "visual", {"name": "visual"})
+        sbox = ET.SubElement(ET.SubElement(svis, "geometry"), "box")
+        ET.SubElement(sbox, "size").text = ssize
+        smat = ET.SubElement(svis, "material")
+        ET.SubElement(smat, "ambient").text = srgba
+        ET.SubElement(smat, "diffuse").text = srgba
 
     world.append(model)
 
