@@ -1,0 +1,2293 @@
+<?xml version='1.0' encoding='utf-8'?>
+<sdf version="1.11">
+  <world name="h2_world">
+    <physics name="1ms" type="ignored">
+      <max_step_size>0.004</max_step_size>
+      <real_time_factor>1.0</real_time_factor>
+    </physics>
+    <plugin filename="gz-sim-physics-system" name="gz::sim::systems::Physics" />
+    <plugin filename="gz-sim-user-commands-system" name="gz::sim::systems::UserCommands" />
+    <plugin filename="gz-sim-scene-broadcaster-system" name="gz::sim::systems::SceneBroadcaster" />
+    <scene>
+      <ambient>0.75 0.78 0.84 1</ambient>
+      <background>0.93 0.96 0.99 1</background>
+      <shadows>true</shadows>
+      <grid>true</grid>
+    </scene>
+    <light type="directional" name="studio_sun">
+      <cast_shadows>true</cast_shadows>
+      <pose>2.5 3.5 6.0 0 0 0</pose>
+      <diffuse>1.0 0.99 0.98 1</diffuse>
+      <specular>0.6 0.6 0.6 1</specular>
+      <direction>-0.4 -0.5 -0.8</direction>
+    </light>
+    <light type="directional" name="studio_fill">
+      <cast_shadows>false</cast_shadows>
+      <pose>-3.0 -2.0 3.0 0 0 0</pose>
+      <diffuse>0.65 0.72 0.82 1</diffuse>
+      <specular>0.2 0.2 0.2 1</specular>
+      <direction>0.6 0.4 -0.4</direction>
+    </light>
+    <model name="studio_ground">
+      <static>true</static>
+      <link name="ground_link">
+        <collision name="collision">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>40 40</size>
+            </plane>
+          </geometry>
+        </collision>
+        <visual name="visual">
+          <geometry>
+            <plane>
+              <normal>0 0 1</normal>
+              <size>40 40</size>
+            </plane>
+          </geometry>
+          <material>
+            <ambient>0.86 0.90 0.95 1</ambient>
+            <diffuse>0.86 0.90 0.95 1</diffuse>
+            <specular>0.08 0.08 0.08 1</specular>
+          </material>
+        </visual>
+      </link>
+    </model>
+    <model name="H2">
+      <pose>0 0 1.04 0 0 0</pose>
+      <link name="pelvis">
+        <inertial>
+          <pose>0.00027091000000000002 -3.3099999999999998e-05 -0.01452551 0 0 0</pose>
+          <mass>8.5477000000000007</mass>
+          <inertia>
+            <ixx>0.03527375</ixx>
+            <ixy>-0.00014758999999999999</ixy>
+            <ixz>0.0001177</ixz>
+            <iyy>0.022690289999999998</iyy>
+            <iyz>8.4200000000000007e-06</iyz>
+            <izz>0.027236639999999999</izz>
+          </inertia>
+        </inertial>
+        <collision name="pelvis_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/pelvis.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="pelvis_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/pelvis.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_hip_pitch_joint" type="revolute">
+        <pose relative_to="pelvis">0 0.080379999999999993 -0.046406999999999997 -0.52360000000000018 0 0</pose>
+        <parent>pelvis</parent>
+        <child>left_hip_pitch_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-2.4525975</lower>
+            <upper>2.7754224999999999</upper>
+            <effort>360</effort>
+            <velocity>20</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_hip_pitch_link">
+        <pose relative_to="left_hip_pitch_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.0029436800000000002 0.061101950000000002 -0.01735095 0 0 0</pose>
+          <mass>2.8736999999999999</mass>
+          <inertia>
+            <ixx>0.0053675499999999996</ixx>
+            <ixy>-9.8789999999999994e-05</ixy>
+            <ixz>1.1379999999999999e-05</ixz>
+            <iyy>0.0038751900000000001</iyy>
+            <iyz>0.00024886</iyz>
+            <izz>0.0040307700000000004</izz>
+          </inertia>
+        </inertial>
+        <visual name="left_hip_pitch_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_hip_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.11 0.125 0.15 1</ambient>
+            <diffuse>0.11 0.125 0.15 1</diffuse>
+            <specular>0.25 0.28 0.34 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.30</metalness>
+                <roughness>0.65</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_hip_roll_joint" type="revolute">
+        <pose relative_to="left_hip_pitch_link">0.041773999999999999 0.063500000000000001 -0.019 0.52360000000000018 0 0</pose>
+        <parent>left_hip_pitch_link</parent>
+        <child>left_hip_roll_link</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit>
+            <lower>-0.467441</lower>
+            <upper>2.1688605000000001</upper>
+            <effort>360</effort>
+            <velocity>20</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_hip_roll_link">
+        <pose relative_to="left_hip_roll_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>-0.017578920000000001 -0.0060742499999999998 -0.041314999999999998 0 0 0</pose>
+          <mass>0.78507857999999997</mass>
+          <inertia>
+            <ixx>0.0015795200000000001</ixx>
+            <ixy>-2.654e-05</ixy>
+            <ixz>-0.00020864000000000001</ixz>
+            <iyy>0.0020364900000000002</iyy>
+            <iyz>-0.00012615</iyz>
+            <izz>0.00228152</izz>
+          </inertia>
+        </inertial>
+        <collision name="left_hip_roll_link_collision">
+          <pose>-0.02 0 0 0 0 0</pose>
+          <geometry>
+            <sphere>
+              <radius>0.050000000000000003</radius>
+            </sphere>
+          </geometry>
+        </collision>
+        <visual name="left_hip_roll_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_hip_roll_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_hip_yaw_joint" type="revolute">
+        <pose relative_to="left_hip_roll_link">-0.028187 -0.0094999999999999998 -0.073700000000000002 0 0 0</pose>
+        <parent>left_hip_roll_link</parent>
+        <child>left_hip_yaw_link</child>
+        <axis>
+          <xyz>0 0 1</xyz>
+          <limit>
+            <lower>-2.827</lower>
+            <upper>2.827</upper>
+            <effort>360</effort>
+            <velocity>20</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_hip_yaw_link">
+        <pose relative_to="left_hip_yaw_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.00069408000000000002 -0.01086587 -0.11301456 0 0 0</pose>
+          <mass>7.0875000000000004</mass>
+          <inertia>
+            <ixx>0.05058</ixx>
+            <ixy>-5.5470000000000003e-05</ixy>
+            <ixz>0.0014668000000000001</ixz>
+            <iyy>0.051104999999999998</iyy>
+            <iyz>-0.0031220000000000002</iyz>
+            <izz>0.013318999999999999</izz>
+          </inertia>
+        </inertial>
+        <collision name="left_hip_yaw_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_hip_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="left_hip_yaw_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_hip_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_knee_joint" type="revolute">
+        <pose relative_to="left_hip_yaw_link">-0.010307999999999999 0.022549 -0.31958999999999999 0 0 0</pose>
+        <parent>left_hip_yaw_link</parent>
+        <child>left_knee_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-0.087249999999999994</lower>
+            <upper>2.5302500000000001</upper>
+            <effort>360</effort>
+            <velocity>20</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_knee_link">
+        <pose relative_to="left_knee_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.0046133099999999998 -0.022549 -0.16715458999999999 0 0 0</pose>
+          <mass>4.35340244</mass>
+          <inertia>
+            <ixx>0.051085140000000001</ixx>
+            <ixy>-7.1999999999999997e-06</ixy>
+            <ixz>-0.00041630999999999998</ixz>
+            <iyy>0.05123842</iyy>
+            <iyz>1.3390000000000001e-05</iyz>
+            <izz>0.0033436099999999999</izz>
+          </inertia>
+        </inertial>
+        <collision name="left_knee_link_collision">
+          <pose>0.01 -0.022549 -0.25 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <length>0.34999999999999998</length>
+              <radius>0.025000000000000001</radius>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="left_knee_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_knee_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_ankle_roll_joint" type="revolute">
+        <pose relative_to="left_knee_link">0.032718999999999998 -0.023002000000000002 -0.49662000000000001 0 0 0</pose>
+        <parent>left_knee_link</parent>
+        <child>left_ankle_roll_link</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit>
+            <lower>-0.34906585029999998</lower>
+            <upper>0.29670597278299998</upper>
+            <effort>19</effort>
+            <velocity>100.7</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_ankle_roll_link">
+        <pose relative_to="left_ankle_roll_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>-0.017406319999999999 6.4239999999999995e-05 -0.00021460000000000001 0 0 0</pose>
+          <mass>0.12318157</mass>
+          <inertia>
+            <ixx>3.4319999999999997e-05</ixx>
+            <ixy>1.1999999999999999e-07</ixy>
+            <ixz>2e-08</ixz>
+            <iyy>1.45e-05</iyy>
+            <iyz>-2e-08</iyz>
+            <izz>4.0049999999999998e-05</izz>
+          </inertia>
+        </inertial>
+        <visual name="left_ankle_roll_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_ankle_roll_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_ankle_pitch_joint" type="revolute">
+        <pose relative_to="left_ankle_roll_link">-0.014515999999999999 -0.0373 0 0 0 0</pose>
+        <parent>left_ankle_roll_link</parent>
+        <child>left_ankle_pitch_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-1.1344640135799999</lower>
+            <upper>0.61086523808000004</upper>
+            <effort>66.879999999999995</effort>
+            <velocity>28.609999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_ankle_pitch_link">
+        <pose relative_to="left_ankle_pitch_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.032058999999999997 0.03700531 -0.028828179999999998 0 0 0</pose>
+          <mass>0.89496746999999999</mass>
+          <inertia>
+            <ixx>0.00060824999999999996</ixx>
+            <ixy>4.5999999999999999e-07</ixy>
+            <ixz>0.00017671000000000001</ixz>
+            <iyy>0.0041096400000000003</iyy>
+            <iyz>-1e-08</iyz>
+            <izz>0.0043749000000000001</izz>
+          </inertia>
+        </inertial>
+        <collision name="left_ankle_pitch_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_ankle_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="left_ankle_pitch_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_ankle_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.11 0.125 0.15 1</ambient>
+            <diffuse>0.11 0.125 0.15 1</diffuse>
+            <specular>0.25 0.28 0.34 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.30</metalness>
+                <roughness>0.65</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_hip_pitch_joint" type="revolute">
+        <pose relative_to="pelvis">0 -0.080379999999999993 -0.046406999999999997 0.52360000000000018 0 0</pose>
+        <parent>pelvis</parent>
+        <child>right_hip_pitch_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-2.4525975</lower>
+            <upper>2.7754224999999999</upper>
+            <effort>360</effort>
+            <velocity>20</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_hip_pitch_link">
+        <pose relative_to="right_hip_pitch_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.0029436800000000002 -0.061101950000000002 -0.01735095 0 0 0</pose>
+          <mass>2.8736999999999999</mass>
+          <inertia>
+            <ixx>0.0053675499999999996</ixx>
+            <ixy>9.8789999999999994e-05</ixy>
+            <ixz>1.1379999999999999e-05</ixz>
+            <iyy>0.0038751900000000001</iyy>
+            <iyz>-0.00024886</iyz>
+            <izz>0.0040307700000000004</izz>
+          </inertia>
+        </inertial>
+        <visual name="right_hip_pitch_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_hip_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.11 0.125 0.15 1</ambient>
+            <diffuse>0.11 0.125 0.15 1</diffuse>
+            <specular>0.25 0.28 0.34 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.30</metalness>
+                <roughness>0.65</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_hip_roll_joint" type="revolute">
+        <pose relative_to="right_hip_pitch_link">0.041773999999999999 -0.063500000000000001 -0.019 -0.52360000000000018 0 0</pose>
+        <parent>right_hip_pitch_link</parent>
+        <child>right_hip_roll_link</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit>
+            <lower>-2.1688605000000001</lower>
+            <upper>0.467441</upper>
+            <effort>360</effort>
+            <velocity>20</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_hip_roll_link">
+        <pose relative_to="right_hip_roll_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>-0.017578920000000001 0.0060742499999999998 -0.041314999999999998 0 0 0</pose>
+          <mass>0.75122</mass>
+          <inertia>
+            <ixx>0.0015795200000000001</ixx>
+            <ixy>2.654e-05</ixy>
+            <ixz>-0.00020864000000000001</ixz>
+            <iyy>0.0020364900000000002</iyy>
+            <iyz>0.00012615</iyz>
+            <izz>0.00228152</izz>
+          </inertia>
+        </inertial>
+        <collision name="right_hip_roll_link_collision">
+          <pose>-0.037999999999999999 0 0 0 0 0</pose>
+          <geometry>
+            <sphere>
+              <radius>0.050000000000000003</radius>
+            </sphere>
+          </geometry>
+        </collision>
+        <visual name="right_hip_roll_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_hip_roll_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_hip_yaw_joint" type="revolute">
+        <pose relative_to="right_hip_roll_link">-0.028187 0.0094999999999999998 -0.073700000000000002 0 0 0</pose>
+        <parent>right_hip_roll_link</parent>
+        <child>right_hip_yaw_link</child>
+        <axis>
+          <xyz>0 0 1</xyz>
+          <limit>
+            <lower>-2.827</lower>
+            <upper>2.827</upper>
+            <effort>360</effort>
+            <velocity>20</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_hip_yaw_link">
+        <pose relative_to="right_hip_yaw_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.00069408000000000002 0.01086587 -0.11301456 0 0 0</pose>
+          <mass>7.0875000000000004</mass>
+          <inertia>
+            <ixx>0.05058</ixx>
+            <ixy>5.5470000000000003e-05</ixy>
+            <ixz>0.0014668000000000001</ixz>
+            <iyy>0.051104999999999998</iyy>
+            <iyz>0.0031220000000000002</iyz>
+            <izz>0.013318999999999999</izz>
+          </inertia>
+        </inertial>
+        <collision name="right_hip_yaw_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_hip_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="right_hip_yaw_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_hip_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_knee_joint" type="revolute">
+        <pose relative_to="right_hip_yaw_link">-0.010307999999999999 -0.022549 -0.31958999999999999 0 0 0</pose>
+        <parent>right_hip_yaw_link</parent>
+        <child>right_knee_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-0.087249999999999994</lower>
+            <upper>2.5302500000000001</upper>
+            <effort>360</effort>
+            <velocity>20</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_knee_link">
+        <pose relative_to="right_knee_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.0046133099999999998 0.022549 -0.16715458999999999 0 0 0</pose>
+          <mass>4.35340244</mass>
+          <inertia>
+            <ixx>0.051085140000000001</ixx>
+            <ixy>7.1999999999999997e-06</ixy>
+            <ixz>-0.00041630999999999998</ixz>
+            <iyy>0.05123842</iyy>
+            <iyz>-1.3390000000000001e-05</iyz>
+            <izz>0.0033436099999999999</izz>
+          </inertia>
+        </inertial>
+        <collision name="right_knee_link_collision">
+          <pose>0.01 0.022549 -0.25 0 0 0</pose>
+          <geometry>
+            <cylinder>
+              <length>0.34999999999999998</length>
+              <radius>0.025000000000000001</radius>
+            </cylinder>
+          </geometry>
+        </collision>
+        <visual name="right_knee_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_knee_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_ankle_roll_joint" type="revolute">
+        <pose relative_to="right_knee_link">0.032718999999999998 0.023002000000000002 -0.49662000000000001 0 0 0</pose>
+        <parent>right_knee_link</parent>
+        <child>right_ankle_roll_link</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit>
+            <lower>-0.29670597278299998</lower>
+            <upper>0.34906585029999998</upper>
+            <effort>19</effort>
+            <velocity>100.7</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_ankle_roll_link">
+        <pose relative_to="right_ankle_roll_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>-0.017406319999999999 -6.4239999999999995e-05 -0.00021460000000000001 0 0 0</pose>
+          <mass>0.12318157</mass>
+          <inertia>
+            <ixx>3.4319999999999997e-05</ixx>
+            <ixy>-1.1999999999999999e-07</ixy>
+            <ixz>2e-08</ixz>
+            <iyy>1.45e-05</iyy>
+            <iyz>2e-08</iyz>
+            <izz>4.0049999999999998e-05</izz>
+          </inertia>
+        </inertial>
+        <visual name="right_ankle_roll_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_ankle_roll_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_ankle_pitch_joint" type="revolute">
+        <pose relative_to="right_ankle_roll_link">-0.014515999999999999 0.0373 0 0 0 0</pose>
+        <parent>right_ankle_roll_link</parent>
+        <child>right_ankle_pitch_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-1.1344640135799999</lower>
+            <upper>0.61086523808000004</upper>
+            <effort>66.879999999999995</effort>
+            <velocity>28.609999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_ankle_pitch_link">
+        <pose relative_to="right_ankle_pitch_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.032058999999999997 -0.03700531 -0.028828179999999998 0 0 0</pose>
+          <mass>0.89496746999999999</mass>
+          <inertia>
+            <ixx>0.00060824999999999996</ixx>
+            <ixy>-4.5999999999999999e-07</ixy>
+            <ixz>0.00017671000000000001</ixz>
+            <iyy>0.0041096400000000003</iyy>
+            <iyz>1e-08</iyz>
+            <izz>0.0043749000000000001</izz>
+          </inertia>
+        </inertial>
+        <collision name="right_ankle_pitch_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_ankle_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="right_ankle_pitch_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_ankle_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.11 0.125 0.15 1</ambient>
+            <diffuse>0.11 0.125 0.15 1</diffuse>
+            <specular>0.25 0.28 0.34 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.30</metalness>
+                <roughness>0.65</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="waist_yaw_joint" type="revolute">
+        <pose relative_to="pelvis">0 0 0.090537000000000006 0 0 0</pose>
+        <parent>pelvis</parent>
+        <child>waist_yaw_link</child>
+        <axis>
+          <xyz>0 0 1</xyz>
+          <limit>
+            <lower>-1.7453000000000001</lower>
+            <upper>1.7453000000000001</upper>
+            <effort>120</effort>
+            <velocity>28.375</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="waist_yaw_link">
+        <pose relative_to="waist_yaw_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.0064829500000000003 1.0180000000000001e-05 0.017606340000000002 0 0 0</pose>
+          <mass>0.31293574000000002</mass>
+          <inertia>
+            <ixx>0.00012048</ixx>
+            <ixy>-2.9999999999999997e-08</ixy>
+            <ixz>8.0900000000000005e-06</ixz>
+            <iyy>0.00028435999999999999</iyy>
+            <iyz>2.9999999999999997e-08</iyz>
+            <izz>0.00033860999999999999</izz>
+          </inertia>
+        </inertial>
+        <visual name="waist_yaw_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/waist_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.11 0.125 0.15 1</ambient>
+            <diffuse>0.11 0.125 0.15 1</diffuse>
+            <specular>0.25 0.28 0.34 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.30</metalness>
+                <roughness>0.65</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="waist_roll_joint" type="revolute">
+        <pose relative_to="waist_yaw_link">0 0 0.032500000000000001 0 0 0</pose>
+        <parent>waist_yaw_link</parent>
+        <child>waist_roll_link</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit>
+            <lower>-0.52359999999999995</lower>
+            <upper>0.52359999999999995</upper>
+            <effort>180</effort>
+            <velocity>28.375</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="waist_roll_link">
+        <pose relative_to="waist_roll_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0 0.00061118999999999995 0 0 0 0</pose>
+          <mass>0.13841946999999999</mass>
+          <inertia>
+            <ixx>1.668e-05</ixx>
+            <ixy>0</ixy>
+            <ixz>0</ixz>
+            <iyy>1.509e-05</iyy>
+            <iyz>0</iyz>
+            <izz>2.304e-05</izz>
+          </inertia>
+        </inertial>
+        <visual name="waist_roll_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/waist_roll_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.11 0.125 0.15 1</ambient>
+            <diffuse>0.11 0.125 0.15 1</diffuse>
+            <specular>0.25 0.28 0.34 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.30</metalness>
+                <roughness>0.65</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="waist_pitch_joint" type="revolute">
+        <pose relative_to="waist_roll_link">0 0 0 0 0 0</pose>
+        <parent>waist_roll_link</parent>
+        <child>torso_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-0.43633</lower>
+            <upper>0.52359999999999995</upper>
+            <effort>180</effort>
+            <velocity>28.375</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="torso_link">
+        <pose relative_to="waist_pitch_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.0074042099999999996 0.0062804499999999999 0.21557476 0 0 0</pose>
+          <mass>18.532</mass>
+          <inertia>
+            <ixx>0.28724317999999999</ixx>
+            <ixy>0.0009898000000000001</ixy>
+            <ixz>0.00314913</ixz>
+            <iyy>0.26211219000000002</iyy>
+            <iyz>-0.01080762</iyz>
+            <izz>0.094198309999999993</izz>
+          </inertia>
+        </inertial>
+        <collision name="torso_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/torso_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="torso_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/torso_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="head_pitch_joint" type="revolute">
+        <pose relative_to="torso_link">-0.0001147 -0.0189 0.42180000000000001 0 0 0</pose>
+        <parent>torso_link</parent>
+        <child>head_pitch_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-0.52359999999999995</lower>
+            <upper>0.83774999999999999</upper>
+            <effort>50</effort>
+            <velocity>10</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="head_pitch_link">
+        <pose relative_to="head_pitch_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.000126 0.018817 0.052939 0 0 0</pose>
+          <mass>1.8200000000000001</mass>
+          <inertia>
+            <ixx>0.0053868579999999996</ixx>
+            <ixy>-3.2999999999999998e-08</ixy>
+            <ixz>2.0866999999999999e-05</ixz>
+            <iyy>0.0053244060000000003</iyy>
+            <iyz>-7.4909999999999999e-06</iyz>
+            <izz>0.001409942</izz>
+          </inertia>
+        </inertial>
+        <visual name="head_pitch_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/head_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.11 0.125 0.15 1</ambient>
+            <diffuse>0.11 0.125 0.15 1</diffuse>
+            <specular>0.25 0.28 0.34 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.30</metalness>
+                <roughness>0.65</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="head_yaw_joint" type="revolute">
+        <pose relative_to="head_pitch_link">0 0.0189 0.13350000000000001 0 0 0</pose>
+        <parent>head_pitch_link</parent>
+        <child>head_yaw_link</child>
+        <axis>
+          <xyz>0 0 1</xyz>
+          <limit>
+            <lower>-1.7453000000000001</lower>
+            <upper>1.7453000000000001</upper>
+            <effort>50</effort>
+            <velocity>10</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="head_yaw_link">
+        <pose relative_to="head_yaw_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.023654000000000001 -0.00073399999999999995 0.042314999999999998 0 0 0</pose>
+          <mass>1.3</mass>
+          <inertia>
+            <ixx>0.0043674050000000004</ixx>
+            <ixy>-7.3900000000000004e-06</ixy>
+            <ixz>0.000456883</ixz>
+            <iyy>0.0053526670000000002</iyy>
+            <iyz>7.4630000000000004e-06</iyz>
+            <izz>0.0041369279999999998</izz>
+          </inertia>
+        </inertial>
+        <collision name="head_yaw_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/head_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="head_yaw_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/head_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.84 0.86 0.88 1</ambient>
+            <diffuse>0.84 0.86 0.88 1</diffuse>
+            <specular>0.38 0.42 0.48 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.20</metalness>
+                <roughness>0.35</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_shoulder_pitch_joint" type="revolute">
+        <pose relative_to="torso_link">0.0030848 0.11 0.36008000000000001 0.26913999999999999 0 0</pose>
+        <parent>torso_link</parent>
+        <child>left_shoulder_pitch_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-2.6179999999999999</lower>
+            <upper>1.833</upper>
+            <effort>130</effort>
+            <velocity>21.899999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_shoulder_pitch_link">
+        <pose relative_to="left_shoulder_pitch_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>-0.0027816999999999998 0.050393 -0.023914000000000001 0 0 0</pose>
+          <mass>1.1927000000000001</mass>
+          <inertia>
+            <ixx>0.0017478999999999999</ixx>
+            <ixy>2.1420000000000002e-05</ixy>
+            <ixz>-1.982e-05</ixz>
+            <iyy>0.0014061</iyy>
+            <iyz>0.00035139999999999998</iyz>
+            <izz>0.0010767000000000001</izz>
+          </inertia>
+        </inertial>
+        <collision name="left_shoulder_pitch_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_shoulder_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="left_shoulder_pitch_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_shoulder_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_shoulder_roll_joint" type="revolute">
+        <pose relative_to="left_shoulder_pitch_link">-0.0032074 0.059937999999999998 -0.039864999999999998 -0.26913999999999999 0 0</pose>
+        <parent>left_shoulder_pitch_link</parent>
+        <child>left_shoulder_roll_link</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit>
+            <lower>-0.51700000000000002</lower>
+            <upper>2.4940000000000002</upper>
+            <effort>60</effort>
+            <velocity>18.699999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_shoulder_roll_link">
+        <pose relative_to="left_shoulder_roll_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>-0.0012675900000000001 0.0039979899999999999 -0.066526689999999999 0 0 0</pose>
+          <mass>1.1098264900000001</mass>
+          <inertia>
+            <ixx>0.0017650299999999999</ixx>
+            <ixy>6.2400000000000004e-06</ixy>
+            <ixz>-7.0500000000000003e-06</ixz>
+            <iyy>0.0019375499999999999</iyy>
+            <iyz>2.2929999999999999e-05</iyz>
+            <izz>0.0010644599999999999</izz>
+          </inertia>
+        </inertial>
+        <collision name="left_shoulder_roll_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_shoulder_roll_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="left_shoulder_roll_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_shoulder_roll_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_shoulder_yaw_joint" type="revolute">
+        <pose relative_to="left_shoulder_roll_link">-0.0025601 0.0036752 -0.10421 0 0 0</pose>
+        <parent>left_shoulder_roll_link</parent>
+        <child>left_shoulder_yaw_link</child>
+        <axis>
+          <xyz>0 0 1</xyz>
+          <limit>
+            <lower>-2.6179999999999999</lower>
+            <upper>2.6179999999999999</upper>
+            <effort>60</effort>
+            <velocity>18.699999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_shoulder_yaw_link">
+        <pose relative_to="left_shoulder_yaw_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.00265957 0.01234537 -0.059621970000000003 0 0 0</pose>
+          <mass>0.35273874999999999</mass>
+          <inertia>
+            <ixx>0.00084581999999999995</ixx>
+            <ixy>-2.6930000000000001e-05</ixy>
+            <ixz>6.6639999999999999e-05</ixz>
+            <iyy>0.00084387999999999998</iyy>
+            <iyz>0.00017030999999999999</iyz>
+            <izz>0.00034964000000000002</izz>
+          </inertia>
+        </inertial>
+        <collision name="left_shoulder_yaw_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_shoulder_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="left_shoulder_yaw_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_shoulder_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_elbow_joint" type="revolute">
+        <pose relative_to="left_shoulder_yaw_link">0.016655 0.022110000000000001 -0.12792000000000001 0 0 0</pose>
+        <parent>left_shoulder_yaw_link</parent>
+        <child>left_elbow_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-0.98599999999999999</lower>
+            <upper>3.0710000000000002</upper>
+            <effort>60</effort>
+            <velocity>18.699999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_elbow_link">
+        <pose relative_to="left_elbow_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.050676659999999998 -0.021617319999999999 -0.00672238 0 0 0</pose>
+          <mass>1.70611556</mass>
+          <inertia>
+            <ixx>0.0012043500000000001</ixx>
+            <ixy>-2.7350000000000001e-05</ixy>
+            <ixz>0.00058516000000000004</ixz>
+            <iyy>0.0052172099999999999</iyy>
+            <iyz>9.6399999999999992e-06</iyz>
+            <izz>0.0051391199999999996</izz>
+          </inertia>
+        </inertial>
+        <collision name="left_elbow_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_elbow_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="left_elbow_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_elbow_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_wrist_roll_joint" type="revolute">
+        <pose relative_to="left_elbow_link">0.13119 -0.021496999999999999 -0.013769 0 0 0</pose>
+        <parent>left_elbow_link</parent>
+        <child>left_wrist_roll_link</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit>
+            <lower>-2.6179999999999999</lower>
+            <upper>2.6179999999999999</upper>
+            <effort>60</effort>
+            <velocity>18.699999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_wrist_roll_link">
+        <pose relative_to="left_wrist_roll_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.035915030000000001 -0.00154506 0.00012878999999999999 0 0 0</pose>
+          <mass>0.77425984000000003</mass>
+          <inertia>
+            <ixx>0.00065434</ixx>
+            <ixy>1.222e-05</ixy>
+            <ixz>5.8999999999999996e-07</ixz>
+            <iyy>0.00063940999999999998</iyy>
+            <iyz>-2.2400000000000002e-06</iyz>
+            <izz>0.00071548</izz>
+          </inertia>
+        </inertial>
+        <visual name="left_wrist_roll_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_wrist_roll_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_wrist_pitch_joint" type="revolute">
+        <pose relative_to="left_wrist_roll_link">0.079006999999999994 0.031144000000000002 0.00145104 0 0 0</pose>
+        <parent>left_wrist_roll_link</parent>
+        <child>left_wrist_pitch_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-0.57599999999999996</lower>
+            <upper>0.57599999999999996</upper>
+            <effort>10</effort>
+            <velocity>37.700000000000003</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_wrist_pitch_link">
+        <pose relative_to="left_wrist_pitch_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.024096269999999999 -0.031760650000000001 0.0013546299999999999 0 0 0</pose>
+          <mass>0.61525753000000005</mass>
+          <inertia>
+            <ixx>0.00040101999999999998</ixx>
+            <ixy>-9.6500000000000008e-06</ixy>
+            <ixz>3.8800000000000001e-06</ixz>
+            <iyy>0.00041765999999999998</iyy>
+            <iyz>-9.2999999999999999e-07</iyz>
+            <izz>0.00041899999999999999</izz>
+          </inertia>
+        </inertial>
+        <visual name="left_wrist_pitch_link_visual">
+          <pose>-0.041013000000000001 0 -0.001 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_wrist_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="left_wrist_yaw_joint" type="revolute">
+        <pose relative_to="left_wrist_pitch_link">0.02827 -0.031045 -0.0016247 0 0 0</pose>
+        <parent>left_wrist_pitch_link</parent>
+        <child>left_wrist_yaw_link</child>
+        <axis>
+          <xyz>0 0 1</xyz>
+          <limit>
+            <lower>-1.22</lower>
+            <upper>1.22</upper>
+            <effort>10</effort>
+            <velocity>37.700000000000003</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="left_wrist_yaw_link">
+        <pose relative_to="left_wrist_yaw_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.08019497282809579 -0.0048035058723384432 0.0033976700444551138 0 0 0</pose>
+          <mass>0.61608210000000008</mass>
+          <inertia>
+            <ixx>0.00054598899117061798</ixx>
+            <ixy>0.00016961993515110399</ixy>
+            <ixz>-1.2426459089252111e-05</ixz>
+            <iyy>0.001858670730947531</iyy>
+            <iyz>4.4637661252598989e-05</iyz>
+            <izz>0.0016627798848417731</izz>
+          </inertia>
+        </inertial>
+        <collision name="left_wrist_yaw_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_wrist_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <collision name="left_wrist_yaw_link_fixed_joint_lump__left_hand_link_collision_1">
+          <pose>0.057715240000000001 0 -0.00014865000000000001 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_hand_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="left_wrist_yaw_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_wrist_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.11 0.125 0.15 1</ambient>
+            <diffuse>0.11 0.125 0.15 1</diffuse>
+            <specular>0.25 0.28 0.34 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.30</metalness>
+                <roughness>0.65</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <visual name="left_wrist_yaw_link_fixed_joint_lump__left_hand_link_visual_1">
+          <pose>0.057715240000000001 0 -0.00014865000000000001 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/left_hand_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.11 0.125 0.15 1</ambient>
+            <diffuse>0.11 0.125 0.15 1</diffuse>
+            <specular>0.25 0.28 0.34 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.30</metalness>
+                <roughness>0.65</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_shoulder_pitch_joint" type="revolute">
+        <pose relative_to="torso_link">0.0030848 -0.11 0.36008000000000001 -0.26913999999999999 0 0</pose>
+        <parent>torso_link</parent>
+        <child>right_shoulder_pitch_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-2.6179999999999999</lower>
+            <upper>1.833</upper>
+            <effort>130</effort>
+            <velocity>21.899999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_shoulder_pitch_link">
+        <pose relative_to="right_shoulder_pitch_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>-0.0027813999999999998 -0.050393 -0.023914000000000001 0 0 0</pose>
+          <mass>1.1927000000000001</mass>
+          <inertia>
+            <ixx>0.0017478999999999999</ixx>
+            <ixy>-2.1440000000000001e-05</ixy>
+            <ixz>-1.982e-05</ixz>
+            <iyy>0.0014061</iyy>
+            <iyz>-0.00035139999999999998</iyz>
+            <izz>0.0010767000000000001</izz>
+          </inertia>
+        </inertial>
+        <collision name="right_shoulder_pitch_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_shoulder_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="right_shoulder_pitch_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_shoulder_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_shoulder_roll_joint" type="revolute">
+        <pose relative_to="right_shoulder_pitch_link">-0.0032074 -0.059937999999999998 -0.039864999999999998 0.26913999999999999 0 0</pose>
+        <parent>right_shoulder_pitch_link</parent>
+        <child>right_shoulder_roll_link</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit>
+            <lower>-2.4940000000000002</lower>
+            <upper>0.51700000000000002</upper>
+            <effort>60</effort>
+            <velocity>18.699999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_shoulder_roll_link">
+        <pose relative_to="right_shoulder_roll_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>-0.00126782 -0.0039981000000000001 -0.066526080000000001 0 0 0</pose>
+          <mass>1.1098214200000001</mass>
+          <inertia>
+            <ixx>0.0017650999999999999</ixx>
+            <ixy>-6.2500000000000003e-06</ixy>
+            <ixz>-7.0199999999999997e-06</ixz>
+            <iyy>0.00193757</iyy>
+            <iyz>-2.2920000000000001e-05</iyz>
+            <izz>0.0010644599999999999</izz>
+          </inertia>
+        </inertial>
+        <collision name="right_shoulder_roll_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_shoulder_roll_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="right_shoulder_roll_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_shoulder_roll_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_shoulder_yaw_joint" type="revolute">
+        <pose relative_to="right_shoulder_roll_link">-0.0025601 -0.0036752 -0.10421 0 0 0</pose>
+        <parent>right_shoulder_roll_link</parent>
+        <child>right_shoulder_yaw_link</child>
+        <axis>
+          <xyz>0 0 1</xyz>
+          <limit>
+            <lower>-2.6179999999999999</lower>
+            <upper>2.6179999999999999</upper>
+            <effort>60</effort>
+            <velocity>18.699999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_shoulder_yaw_link">
+        <pose relative_to="right_shoulder_yaw_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.00266059 -0.012345149999999999 -0.059623370000000002 0 0 0</pose>
+          <mass>0.35274186000000002</mass>
+          <inertia>
+            <ixx>0.00084579999999999996</ixx>
+            <ixy>2.6930000000000001e-05</ixy>
+            <ixz>6.6639999999999999e-05</ixz>
+            <iyy>0.00084389000000000003</iyy>
+            <iyz>-0.00017029999999999999</iyz>
+            <izz>0.00034963000000000003</izz>
+          </inertia>
+        </inertial>
+        <collision name="right_shoulder_yaw_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_shoulder_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="right_shoulder_yaw_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_shoulder_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_elbow_joint" type="revolute">
+        <pose relative_to="right_shoulder_yaw_link">0.016655 -0.022110000000000001 -0.12792000000000001 0 0 0</pose>
+        <parent>right_shoulder_yaw_link</parent>
+        <child>right_elbow_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-0.98599999999999999</lower>
+            <upper>3.0710000000000002</upper>
+            <effort>60</effort>
+            <velocity>18.699999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_elbow_link">
+        <pose relative_to="right_elbow_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.050678380000000002 0.02161708 -0.0067233800000000002 0 0 0</pose>
+          <mass>1.7061723</mass>
+          <inertia>
+            <ixx>0.0012044499999999999</ixx>
+            <ixy>2.7370000000000001e-05</ixy>
+            <ixz>0.00058525000000000005</ixz>
+            <iyy>0.0052174400000000003</iyy>
+            <iyz>-9.6500000000000008e-06</iyz>
+            <izz>0.0051393300000000001</izz>
+          </inertia>
+        </inertial>
+        <collision name="right_elbow_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_elbow_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="right_elbow_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_elbow_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_wrist_roll_joint" type="revolute">
+        <pose relative_to="right_elbow_link">0.13119 0.021496999999999999 -0.013769 0 0 0</pose>
+        <parent>right_elbow_link</parent>
+        <child>right_wrist_roll_link</child>
+        <axis>
+          <xyz>1 0 0</xyz>
+          <limit>
+            <lower>-2.6179999999999999</lower>
+            <upper>2.6179999999999999</upper>
+            <effort>60</effort>
+            <velocity>18.699999999999999</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_wrist_roll_link">
+        <pose relative_to="right_wrist_roll_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.03591366 0.00155865 0.00014187 0 0 0</pose>
+          <mass>0.77426501000000003</mass>
+          <inertia>
+            <ixx>0.00065477000000000005</ixx>
+            <ixy>-1.2310000000000001e-05</ixy>
+            <ixz>5.5000000000000003e-07</ixz>
+            <iyy>0.00063944000000000002</iyy>
+            <iyz>2.6199999999999999e-06</iyz>
+            <izz>0.00071586000000000002</izz>
+          </inertia>
+        </inertial>
+        <visual name="right_wrist_roll_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_wrist_roll_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_wrist_pitch_joint" type="revolute">
+        <pose relative_to="right_wrist_roll_link">0.079006999999999994 -0.031144000000000002 0.00145104 0 0 0</pose>
+        <parent>right_wrist_roll_link</parent>
+        <child>right_wrist_pitch_link</child>
+        <axis>
+          <xyz>0 1 0</xyz>
+          <limit>
+            <lower>-0.57599999999999996</lower>
+            <upper>0.57599999999999996</upper>
+            <effort>10</effort>
+            <velocity>37.700000000000003</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_wrist_pitch_link">
+        <pose relative_to="right_wrist_pitch_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.02410006 0.031752320000000001 0.00131986 0 0 0</pose>
+          <mass>0.61583659000000002</mass>
+          <inertia>
+            <ixx>0.00040172</ixx>
+            <ixy>9.6299999999999993e-06</ixy>
+            <ixz>3.9999999999999998e-06</ixz>
+            <iyy>0.00041849999999999998</iyy>
+            <iyz>9.4e-07</iyz>
+            <izz>0.00041927000000000002</izz>
+          </inertia>
+        </inertial>
+        <visual name="right_wrist_pitch_link_visual">
+          <pose>-0.041013000000000001 0 -0.001 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_wrist_pitch_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.62 0.65 0.69 1</ambient>
+            <diffuse>0.62 0.65 0.69 1</diffuse>
+            <specular>0.55 0.58 0.62 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.70</metalness>
+                <roughness>0.32</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <joint name="right_wrist_yaw_joint" type="revolute">
+        <pose relative_to="right_wrist_pitch_link">0.02827 0.031045 -0.0016247 0 0 0</pose>
+        <parent>right_wrist_pitch_link</parent>
+        <child>right_wrist_yaw_link</child>
+        <axis>
+          <xyz>0 0 1</xyz>
+          <limit>
+            <lower>-1.22</lower>
+            <upper>1.22</upper>
+            <effort>10</effort>
+            <velocity>37.700000000000003</velocity>
+          </limit>
+          <dynamics>
+            <spring_reference>0</spring_reference>
+            <spring_stiffness>0</spring_stiffness>
+          </dynamics>
+        </axis>
+      </joint>
+      <link name="right_wrist_yaw_link">
+        <pose relative_to="right_wrist_yaw_joint">0 0 0 0 0 0</pose>
+        <inertial>
+          <pose>0.080552592521237809 0.0047978972371867327 0.0033816522501728262 0 0 0</pose>
+          <mass>0.61608210000000008</mass>
+          <inertia>
+            <ixx>0.00054601263651085424</ixx>
+            <ixy>-0.00017030085813434919</ixy>
+            <ixz>-1.226691966325119e-05</ixz>
+            <iyy>0.001869663002619986</iyy>
+            <iyz>-4.4608898068051183e-05</iyz>
+            <izz>0.001673804864161216</izz>
+          </inertia>
+        </inertial>
+        <collision name="right_wrist_yaw_link_collision">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_wrist_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <collision name="right_wrist_yaw_link_fixed_joint_lump__right_hand_link_collision_1">
+          <pose>0.058241250000000001 0 -0.00017221000000000001 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_hand_link.stl</uri>
+            </mesh>
+          </geometry>
+        </collision>
+        <visual name="right_wrist_yaw_link_visual">
+          <pose>0 0 0 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_wrist_yaw_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.11 0.125 0.15 1</ambient>
+            <diffuse>0.11 0.125 0.15 1</diffuse>
+            <specular>0.25 0.28 0.34 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.30</metalness>
+                <roughness>0.65</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <visual name="right_wrist_yaw_link_fixed_joint_lump__right_hand_link_visual_1">
+          <pose>0.058241250000000001 0 -0.00017221000000000001 0 0 0</pose>
+          <geometry>
+            <mesh>
+              <scale>1 1 1</scale>
+              <uri>file:///home/gokulsp1995/Projects/Autodiscovery/Unitree/Unitree-temperature-monitor/assets/h2/meshes/right_hand_link.stl</uri>
+            </mesh>
+          </geometry>
+          <material>
+            <ambient>0.11 0.125 0.15 1</ambient>
+            <diffuse>0.11 0.125 0.15 1</diffuse>
+            <specular>0.25 0.28 0.34 1</specular>
+            <pbr>
+              <metal>
+                <metalness>0.30</metalness>
+                <roughness>0.65</roughness>
+              </metal>
+            </pbr>
+          </material>
+        </visual>
+        <gravity>0</gravity>
+      </link>
+      <frame name="imu_in_pelvis_joint" attached_to="pelvis">
+        <pose>-0.055 0 -0.058900000000000001 0 0 0</pose>
+      </frame>
+      <frame name="imu_in_pelvis" attached_to="imu_in_pelvis_joint">
+        <pose>0 0 0 0 0 0</pose>
+      </frame>
+      <frame name="imu_in_torso_joint" attached_to="torso_link">
+        <pose>-0.063820000000000002 -0.065379999999999994 0.29587999999999998 0 0 0</pose>
+      </frame>
+      <frame name="imu_in_torso" attached_to="imu_in_torso_joint">
+        <pose>0 0 0 0 0 0</pose>
+      </frame>
+      <frame name="camera" attached_to="head_yaw_link">
+        <pose>0.086669999999999997 0.029999999999999999 0.0099000000000000008 0 0 0</pose>
+      </frame>
+      <frame name="left_hand_joint" attached_to="left_wrist_yaw_link">
+        <pose>0.057715240000000001 0 -0.00014865000000000001 0 0 0</pose>
+      </frame>
+      <frame name="left_hand_link" attached_to="left_hand_joint">
+        <pose>0 0 0 0 0 0</pose>
+      </frame>
+      <frame name="right_hand_joint" attached_to="right_wrist_yaw_link">
+        <pose>0.058241250000000001 0 -0.00017221000000000001 0 0 0</pose>
+      </frame>
+      <frame name="right_hand_link" attached_to="right_hand_joint">
+        <pose>0 0 0 0 0 0</pose>
+      </frame>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_hip_pitch_joint</joint_name>
+        <topic>/model/H2/joint/left_hip_pitch_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_hip_roll_joint</joint_name>
+        <topic>/model/H2/joint/left_hip_roll_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_hip_yaw_joint</joint_name>
+        <topic>/model/H2/joint/left_hip_yaw_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_knee_joint</joint_name>
+        <topic>/model/H2/joint/left_knee_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_ankle_roll_joint</joint_name>
+        <topic>/model/H2/joint/left_ankle_roll_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_ankle_pitch_joint</joint_name>
+        <topic>/model/H2/joint/left_ankle_pitch_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_hip_pitch_joint</joint_name>
+        <topic>/model/H2/joint/right_hip_pitch_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_hip_roll_joint</joint_name>
+        <topic>/model/H2/joint/right_hip_roll_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_hip_yaw_joint</joint_name>
+        <topic>/model/H2/joint/right_hip_yaw_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_knee_joint</joint_name>
+        <topic>/model/H2/joint/right_knee_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_ankle_roll_joint</joint_name>
+        <topic>/model/H2/joint/right_ankle_roll_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_ankle_pitch_joint</joint_name>
+        <topic>/model/H2/joint/right_ankle_pitch_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>waist_yaw_joint</joint_name>
+        <topic>/model/H2/joint/waist_yaw_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>waist_roll_joint</joint_name>
+        <topic>/model/H2/joint/waist_roll_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>waist_pitch_joint</joint_name>
+        <topic>/model/H2/joint/waist_pitch_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>head_pitch_joint</joint_name>
+        <topic>/model/H2/joint/head_pitch_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>head_yaw_joint</joint_name>
+        <topic>/model/H2/joint/head_yaw_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_shoulder_pitch_joint</joint_name>
+        <topic>/model/H2/joint/left_shoulder_pitch_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_shoulder_roll_joint</joint_name>
+        <topic>/model/H2/joint/left_shoulder_roll_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_shoulder_yaw_joint</joint_name>
+        <topic>/model/H2/joint/left_shoulder_yaw_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_elbow_joint</joint_name>
+        <topic>/model/H2/joint/left_elbow_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_wrist_roll_joint</joint_name>
+        <topic>/model/H2/joint/left_wrist_roll_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_wrist_pitch_joint</joint_name>
+        <topic>/model/H2/joint/left_wrist_pitch_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>left_wrist_yaw_joint</joint_name>
+        <topic>/model/H2/joint/left_wrist_yaw_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_shoulder_pitch_joint</joint_name>
+        <topic>/model/H2/joint/right_shoulder_pitch_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_shoulder_roll_joint</joint_name>
+        <topic>/model/H2/joint/right_shoulder_roll_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_shoulder_yaw_joint</joint_name>
+        <topic>/model/H2/joint/right_shoulder_yaw_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_elbow_joint</joint_name>
+        <topic>/model/H2/joint/right_elbow_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_wrist_roll_joint</joint_name>
+        <topic>/model/H2/joint/right_wrist_roll_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_wrist_pitch_joint</joint_name>
+        <topic>/model/H2/joint/right_wrist_pitch_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-position-controller-system" name="gz::sim::systems::JointPositionController">
+        <joint_name>right_wrist_yaw_joint</joint_name>
+        <topic>/model/H2/joint/right_wrist_yaw_joint/cmd_pos</topic>
+        <p_gain>120</p_gain>
+        <i_gain>0.1</i_gain>
+        <d_gain>14</d_gain>
+        <initial_position>0.0</initial_position>
+      </plugin>
+      <plugin filename="gz-sim-joint-state-publisher-system" name="gz::sim::systems::JointStatePublisher">
+        <topic>/model/H2/joint_state</topic>
+      </plugin>
+    </model>
+  </world>
+</sdf>

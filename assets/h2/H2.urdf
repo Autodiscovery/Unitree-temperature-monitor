@@ -1,10 +1,13 @@
 <robot name="H2">
 
   <material name="dark">
-    <color rgba="0.4 0.4 0.4 1"/>
+    <color rgba="0.11 0.125 0.15 1"/>
   </material>
   <material name="white">
-    <color rgba="0.7 0.7 0.7 1"/>
+    <color rgba="0.62 0.65 0.69 1"/>
+  </material>
+  <material name="face_pearl">
+    <color rgba="0.84 0.86 0.88 1"/>
   </material>
 
   <mujoco>
@@ -378,7 +381,7 @@
       <geometry>
         <mesh filename="meshes/waist_yaw_link.stl"/>
       </geometry>
-      <material name="white"/>
+      <material name="dark"/>
     </visual>
     <!-- <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -405,7 +408,7 @@
       <geometry>
         <mesh filename="meshes/waist_roll_link.stl"/>
       </geometry>
-      <material name="white"/>
+      <material name="dark"/>
     </visual>
     <!-- <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -462,7 +465,7 @@
       <geometry>
         <mesh filename="meshes/head_pitch_link.stl"/>
       </geometry>
-      <material name="white"/>
+      <material name="dark"/>
     </visual>
     <!-- <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>
@@ -489,7 +492,7 @@
       <geometry>
         <mesh filename="meshes/head_yaw_link.stl"/>
       </geometry>
-      <material name="white"/>
+      <material name="face_pearl"/>
     </visual>
     <collision>
       <origin xyz="0 0 0" rpy="0 0 0"/>

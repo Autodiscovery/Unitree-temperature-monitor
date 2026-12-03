@@ -62,10 +62,12 @@ def test_arm_actions_and_rc_dance_catalog():
     assert ARM_API_GET_ACTION_LIST == 7107
     assert {11, 12, 13, 15, 17, 18, 19, 20, 21, 22, 23, 24, 25, 26, 27, 99} <= set(ARM_ACTIONS.keys())
     assert json.loads(build_arm_action_payload(26)) == {"data": 26}
-    for d in ("dance_1", "dance_2", "dance_3", "dance_4"):
+    for d in ("dance_1", "dance_2", "dance_3", "dance_4", "kungfu_1", "kungfu_2", "kungfu_3", "kungfu_4"):
         assert d in RC_COMMANDS
         assert RC_COMMANDS[d]["confirm"] is True
         assert "clearance" in RC_COMMANDS[d]
+    for m in ("regular_mode", "running_mode", "dance_mode", "kungfu_mode", "boxing_mode", "ballet_mode"):
+        assert m in RC_COMMANDS
     assert keys_to_mask(["L2", "B"]) == (RC_KEY_BITS["L2"] | RC_KEY_BITS["B"])
 
 

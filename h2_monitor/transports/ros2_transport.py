@@ -500,6 +500,10 @@ class Ros2Transport(BaseTransport):
                 "rc_frame": {"lx": lx, "ly": ly, "rx": rx, "ry": ry, "keys": keys}
             })))
 
+    def trigger_rc_sim_hint(self, cmd_id: str) -> None:
+        if "sport" in self._pubs_json_api and RosString is not None:
+            self._pubs_json_api["sport"].publish(RosString(data=json.dumps({"rc_cmd": cmd_id})))
+
     def send_hand_positions(self, side: str, positions: list[float], speed: float) -> bool:
         if not self._pubs_hand or MotorCmds is None or MotorCmd is None:
             return False

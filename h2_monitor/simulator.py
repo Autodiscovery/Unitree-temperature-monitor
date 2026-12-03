@@ -44,6 +44,31 @@ from .api_catalog import (
 )
 
 
+def _canted_hip_ik(theta: float, side: int) -> tuple[float, float, float]:
+    """Decompose pure sagittal hip pitch `theta` across H2's ±30 deg canted hip frame.
+
+    Args:
+        theta: Desired sagittal hip flexion angle in radians (negative = flex forward).
+        side: -1 for left hip (URDF rpy="-0.5236 0 0"), +1 for right hip ("+0.5236 0 0").
+    Returns:
+        `(q_hip_pitch, q_hip_roll, q_hip_yaw)` keeping the thigh aligned in the sagittal plane.
+    """
+    alpha = side * 0.5236
+    ca, sa = math.cos(-alpha), math.sin(-alpha)
+    ct, st = math.cos(theta), math.sin(theta)
+    # M = R_x(-alpha) * R_y(theta)
+    m02 = st
+    m10 = sa * st
+    m11 = ca
+    m12 = -sa * ct
+    m22 = ca * ct
+    phi = math.asin(max(-1.0, min(1.0, -m12)))
+    q_r = phi + alpha
+    q_p = math.atan2(m02, m22)
+    q_y = math.atan2(m10, m11)
+    return (q_p, q_r, q_y)
+
+
 class H2Simulator:
     """Thread-safe closed-loop Unitree H2 physics/RPC simulator."""
 
@@ -367,23 +392,51 @@ class H2Simulator:
             if cmd_id in ("damping", "damping_protect", "dance_estop"):
                 self.fsm_id = 1
                 self.active_dance = None
+                self.motion_mode_name = "ai"
                 self.cmd_vx = self.cmd_vy = self.cmd_omega = 0.0
             elif cmd_id == "zero_moment":
                 self.fsm_id = 0
                 self.active_dance = None
+                self.motion_mode_name = "ai"
                 self.cmd_vx = self.cmd_vy = self.cmd_omega = 0.0
             elif cmd_id == "locked_standing":
                 self.fsm_id = 4
             elif cmd_id == "lie_stand":
                 self.fsm_id = 4 if self.fsm_id == 803 else 803
-            elif cmd_id in ("regular_mode", "running_mode"):
+            elif cmd_id == "regular_mode":
                 self.fsm_id = 601
+                self.speed_mode = 1
+                self.motion_mode_name = "ai"
+            elif cmd_id == "running_mode":
+                self.fsm_id = 601
+                self.speed_mode = 2
+                self.motion_mode_name = "running"
+            elif cmd_id == "dance_mode":
+                self.fsm_id = 701
+                self.arm_sdk_enabled = True
+                self.motion_mode_name = "dance"
+            elif cmd_id == "kungfu_mode":
+                self.fsm_id = 701
+                self.arm_sdk_enabled = True
+                self.motion_mode_name = "kungfu"
+            elif cmd_id == "boxing_mode":
+                self.fsm_id = 701
+                self.arm_sdk_enabled = True
+                self.motion_mode_name = "boxing"
+            elif cmd_id == "ballet_mode":
+                self.fsm_id = 701
+                self.arm_sdk_enabled = True
+                self.motion_mode_name = "ballet"
             elif cmd_id in ("dance_1", "dance_2", "dance_3", "dance_4"):
                 self.active_dance = cmd_id
                 self.dance_until = now + 4.5
+            elif cmd_id in ("kungfu_1", "kungfu_2", "kungfu_3", "kungfu_4"):
+                self.active_dance = cmd_id
+                self.dance_until = now + 4.0
             elif cmd_id == "release":
                 self.active_arm_action = 99
                 self.arm_action_until = 0.0
+                self.active_dance = None
 
     def send_hand_positions(self, side: str, positions: list[float], speed: float) -> None:
         with self._lock:
@@ -419,32 +472,38 @@ class H2Simulator:
             speed = math.hypot(self.vx, self.vy)
             target_q = [0.0] * NUM_MOTORS
 
-            # Base posture targets by FSM
+            # Base posture targets by FSM (compensating H2's ±30 deg canted hip frames)
             if self.fsm_id in (2, 3):  # Squat / Sit
-                hip_p, knee_p, ank_p = (-0.85, 1.65, -0.80) if self.fsm_id == 2 else (-1.25, 2.05, -0.80)
-                for idx in (0, 6):
-                    target_q[idx] = hip_p
-                for idx in (3, 9):
-                    target_q[idx] = knee_p
-                for idx in (5, 11):
-                    target_q[idx] = ank_p
-                self.z = 0.72 if self.fsm_id == 2 else 0.52
+                hip_theta, knee_p, ank_p = (-0.75, 1.45, -0.70) if self.fsm_id == 2 else (-1.15, 1.95, -0.75)
+                lp, lr, ly = _canted_hip_ik(hip_theta, -1)
+                rp, rr, ry = _canted_hip_ik(hip_theta, +1)
+                target_q[0], target_q[1], target_q[2] = lp, lr, ly
+                target_q[6], target_q[7], target_q[8] = rp, rr, ry
+                target_q[3] = target_q[9] = min(2.45, max(0.0, knee_p))
+                target_q[5] = target_q[11] = max(-1.13, min(0.61, ank_p))
+                self.z = 0.78 if self.fsm_id == 2 else 0.60
             elif self.fsm_id == 803:  # Lie down
                 target_q[14] = 0.35
-                for idx in (0, 6):
-                    target_q[idx] = -0.35
+                lp, lr, ly = _canted_hip_ik(-0.35, -1)
+                rp, rr, ry = _canted_hip_ik(-0.35, +1)
+                target_q[0], target_q[1], target_q[2] = lp, lr, ly
+                target_q[6], target_q[7], target_q[8] = rp, rr, ry
                 self.z = 0.25
             elif self.fsm_id in (601, 701, 703):
                 # Walking / continuous gait cycle
                 amp = min(0.55, 0.15 + 0.55 * speed) if (speed > 0.02 or abs(self.omega) > 0.05 or self.balance_mode == 1) else 0.03
                 freq = 4.2 if (speed > 0.02 or self.balance_mode == 1) else 1.5
                 ph = t * freq
-                target_q[0] = -0.15 + amp * math.sin(ph)
-                target_q[3] = 0.30 + max(0.0, -amp * 1.1 * math.sin(ph))
-                target_q[5] = -0.15 - 0.5 * amp * math.sin(ph)
-                target_q[6] = -0.15 + amp * math.sin(ph + math.pi)
-                target_q[9] = 0.30 + max(0.0, -amp * 1.1 * math.sin(ph + math.pi))
-                target_q[11] = -0.15 - 0.5 * amp * math.sin(ph + math.pi)
+                theta_l = -0.15 + amp * math.sin(ph)
+                theta_r = -0.15 + amp * math.sin(ph + math.pi)
+                lp, lr, ly = _canted_hip_ik(theta_l, -1)
+                rp, rr, ry = _canted_hip_ik(theta_r, +1)
+                target_q[0], target_q[1], target_q[2] = lp, lr, ly
+                target_q[6], target_q[7], target_q[8] = rp, rr, ry
+                target_q[3] = min(2.45, max(0.0, 0.30 + max(0.0, -amp * 1.1 * math.sin(ph))))
+                target_q[5] = max(-1.13, min(0.61, -0.15 - 0.5 * amp * math.sin(ph)))
+                target_q[9] = min(2.45, max(0.0, 0.30 + max(0.0, -amp * 1.1 * math.sin(ph + math.pi))))
+                target_q[11] = max(-1.13, min(0.61, -0.15 - 0.5 * amp * math.sin(ph + math.pi)))
                 # Natural arm swing
                 target_q[15] = 0.25 * math.sin(ph + math.pi)
                 target_q[22] = 0.25 * math.sin(ph)
@@ -453,7 +512,10 @@ class H2Simulator:
                 self.z = 1.02 + 0.015 * abs(math.sin(ph))
             else:
                 # Stand / Damp / ZeroTorque
-                target_q[0] = target_q[6] = -0.10
+                lp, lr, ly = _canted_hip_ik(-0.10, -1)
+                rp, rr, ry = _canted_hip_ik(-0.10, +1)
+                target_q[0], target_q[1], target_q[2] = lp, lr, ly
+                target_q[6], target_q[7], target_q[8] = rp, rr, ry
                 target_q[3] = target_q[9] = 0.20
                 target_q[5] = target_q[11] = -0.10
                 target_q[18] = target_q[25] = 0.35
@@ -486,10 +548,69 @@ class H2Simulator:
                 target_q[25] = 0.15
                 target_q[12] = -0.35
 
+            if self.motion_mode_name == "kungfu" and self.fsm_id >= 600:
+                target_q[12] = -0.25
+                target_q[15] = -0.85
+                target_q[16] = 0.25
+                target_q[18] = 1.25
+                target_q[22] = -1.15
+                target_q[23] = -0.20
+                target_q[25] = 1.05
+            elif self.motion_mode_name == "boxing" and self.fsm_id >= 600:
+                target_q[15] = target_q[22] = -1.05
+                target_q[18] = target_q[25] = 1.65 + 0.12 * math.sin(t * 5.0)
+                target_q[12] = 0.18 * math.sin(t * 3.0)
+            elif self.motion_mode_name == "ballet" and self.fsm_id >= 600:
+                target_q[15] = target_q[22] = -1.55
+                target_q[16] = 0.65
+                target_q[23] = -0.65
+                target_q[18] = target_q[25] = 0.45
+
             if self.active_dance and now < self.dance_until:
-                target_q[12] = 0.4 * math.sin(t * 4.0)
-                target_q[15] = -0.9 + 0.5 * math.sin(t * 5.0)
-                target_q[22] = -0.9 + 0.5 * math.cos(t * 5.0)
+                if self.active_dance == "kungfu_1":  # Palm Strike
+                    target_q[12] = -0.55
+                    target_q[22] = -1.45
+                    target_q[25] = 0.12
+                    target_q[15] = -0.75
+                    target_q[18] = 1.40
+                elif self.active_dance == "kungfu_2":  # High Kick
+                    lp, lr, ly = _canted_hip_ik(-1.35, -1)
+                    target_q[0], target_q[1], target_q[2] = lp, lr, ly
+                    target_q[3] = 0.35
+                    target_q[15] = -1.15
+                    target_q[18] = 1.35
+                    target_q[22] = -1.15
+                    target_q[25] = 1.35
+                elif self.active_dance == "kungfu_3":  # Horse Stance
+                    lp, lr, ly = _canted_hip_ik(-0.65, -1)
+                    rp, rr, ry = _canted_hip_ik(-0.65, +1)
+                    target_q[0], target_q[1], target_q[2] = lp, lr + 0.25, ly
+                    target_q[6], target_q[7], target_q[8] = rp, rr - 0.25, ry
+                    target_q[3] = target_q[9] = 1.25
+                    target_q[5] = target_q[11] = -0.55
+                    target_q[15] = target_q[22] = -0.95
+                    target_q[18] = target_q[25] = 1.45
+                elif self.active_dance == "kungfu_4":  # Spin Combo
+                    target_q[12] = 0.65 * math.sin(t * 5.0)
+                    target_q[15] = -1.2 + 0.6 * math.sin(t * 6.0)
+                    target_q[22] = -1.2 + 0.6 * math.cos(t * 6.0)
+                    target_q[18] = 0.6 + 0.5 * math.sin(t * 6.0)
+                    target_q[25] = 0.6 + 0.5 * math.cos(t * 6.0)
+                elif self.active_dance == "dance_2":
+                    target_q[12] = 0.35 * math.sin(t * 4.5)
+                    target_q[16] = 0.45 + 0.35 * math.sin(t * 4.5)
+                    target_q[23] = -0.45 - 0.35 * math.sin(t * 4.5)
+                    target_q[15] = target_q[22] = -1.1
+                elif self.active_dance == "dance_3":
+                    target_q[12] = 0.45 * math.cos(t * 4.0)
+                    target_q[15] = -1.35 + 0.45 * math.sin(t * 6.0)
+                    target_q[22] = -0.55 + 0.45 * math.sin(t * 6.0)
+                    target_q[3] = 0.35 + 0.25 * max(0.0, math.sin(t * 4.0))
+                    target_q[9] = 0.35 + 0.25 * max(0.0, -math.sin(t * 4.0))
+                else:  # dance_1 / dance_4
+                    target_q[12] = 0.4 * math.sin(t * 4.0)
+                    target_q[15] = -0.9 + 0.5 * math.sin(t * 5.0)
+                    target_q[22] = -0.9 + 0.5 * math.cos(t * 5.0)
             elif self.active_dance and now >= self.dance_until:
                 self.active_dance = None
 

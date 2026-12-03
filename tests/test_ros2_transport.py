@@ -83,3 +83,27 @@ def test_sanitize_cyclonedds_uri_clears_missing_file_and_keeps_valid(monkeypatch
     monkeypatch.setenv("CYCLONEDDS_URI", f"file://{valid_xml}")
     assert r2t.sanitize_cyclonedds_uri() is None
     assert os.environ.get("CYCLONEDDS_URI") == f"file://{valid_xml}"
+
+
+@pytest.mark.req("REQ-012")
+def test_gazebo_sdf_builder_has_31_joints_and_valid_xml(tmp_path):
+    """Gazebo SDF world builder converts H2.urdf with 31 joint controllers and unique frames."""
+    import xml.etree.ElementTree as ET
+    from h2_monitor.gazebo_sdf import build_h2_world_sdf
+
+    sdf_path = build_h2_world_sdf(out_path=tmp_path / "h2_world.sdf")
+    assert sdf_path.is_file()
+    root = ET.parse(sdf_path).getroot()
+    world = root.find("world")
+    assert world is not None and world.attrib.get("name") == "h2_world"
+    model = world.find("model[@name='H2']")
+    assert model is not None
+
+    jp_plugins = [
+        p for p in model.findall("plugin")
+        if p.attrib.get("filename") == "gz-sim-joint-position-controller-system"
+    ]
+    assert len(jp_plugins) == 31
+
+    frame_names = [f.attrib.get("name") for f in model.findall("frame")]
+    assert len(frame_names) == len(set(frame_names))

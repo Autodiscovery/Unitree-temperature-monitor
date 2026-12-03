@@ -115,7 +115,11 @@
   }
 
   // ------------------------------------------------------------------ Three.js 31-DoF H2 Scene
-  let scene, camera, renderer, controls, robotRoot, robotTiltGroup;
+  let scene, camera, renderer, controls, robotRoot, robotTiltWrapper, robotTiltGroup;
+  let sceneGrid = null, sceneFloor = null;
+  const _footBox = new THREE.Box3();
+  const _tmpBox = new THREE.Box3();
+  const FOOT_LINKS = ['left_ankle_pitch_link', 'right_ankle_pitch_link', 'left_ankle_roll_link', 'right_ankle_roll_link'];
   const linkObjects = {};
   const linkMeshes = {};
   const jointData = {};
@@ -160,17 +164,63 @@
 
   function getRealRobotStyle(linkName, materialName) {
     if (materialName === 'dark') {
-      return { color: 0x2a3038, specular: 0x3b4554, shininess: 35 };
+      return { color: 0x1c2026, specular: 0x3b4452, shininess: 28 };
     }
-    if (
-      linkName === 'pelvis' ||
-      linkName === 'torso_link' ||
-      linkName === 'head_pitch_link' ||
-      linkName === 'head_yaw_link'
-    ) {
-      return { color: 0xeef2f6, specular: 0x526071, shininess: 55 };
+    if (materialName === 'face_pearl' || linkName === 'head_yaw_link') {
+      return { color: 0xd6dbe2, specular: 0x64748b, shininess: 48 };
     }
-    return { color: 0xdde3ec, specular: 0x4b5563, shininess: 50 };
+    return { color: 0x9ca4af, specular: 0x94a3b8, shininess: 68 };
+  }
+
+  function applySceneTheme(theme) {
+    if (!scene) return;
+    if (sceneGrid) {
+      scene.remove(sceneGrid);
+      if (sceneGrid.geometry) sceneGrid.geometry.dispose();
+      if (sceneGrid.material) sceneGrid.material.dispose();
+    }
+    if (sceneFloor) {
+      scene.remove(sceneFloor);
+      if (sceneFloor.geometry) sceneFloor.geometry.dispose();
+      if (sceneFloor.material) sceneFloor.material.dispose();
+    }
+    const isDark = theme === 'dark';
+    const floorGeo = new THREE.CircleGeometry(14, 64);
+    floorGeo.rotateX(-Math.PI / 2);
+    const floorMat = new THREE.MeshPhongMaterial({
+      color: isDark ? 0x0b1324 : 0xe2eaf5,
+      specular: isDark ? 0x0f172a : 0x334155,
+      shininess: isDark ? 12 : 22,
+    });
+    sceneFloor = new THREE.Mesh(floorGeo, floorMat);
+    sceneFloor.position.y = -0.002;
+    scene.add(sceneFloor);
+
+    sceneGrid = new THREE.GridHelper(
+      16,
+      32,
+      isDark ? 0x38bdf8 : 0x94a3b8,
+      isDark ? 0x1e293b : 0xcbd5e1
+    );
+    sceneGrid.position.y = 0.001;
+    sceneGrid.material.transparent = true;
+    sceneGrid.material.opacity = isDark ? 0.45 : 0.55;
+    scene.add(sceneGrid);
+  }
+
+  function applyTheme(theme) {
+    const resolved = theme === 'dark' ? 'dark' : 'light';
+    if (resolved === 'dark') {
+      document.documentElement.dataset.theme = 'dark';
+    } else {
+      delete document.documentElement.dataset.theme;
+    }
+    const lbl = document.getElementById('themeToggleLbl');
+    if (lbl) lbl.textContent = resolved === 'dark' ? 'Dark' : 'Bright';
+    const btn = document.getElementById('themeToggleBtn');
+    if (btn) btn.title = resolved === 'dark' ? 'Switch to Bright Studio Theme' : 'Switch to Dark Console Theme';
+    try { localStorage.setItem('h2_theme', resolved); } catch (_) {}
+    applySceneTheme(resolved);
   }
 
   function applyMeshMaterial(mesh, state) {
@@ -352,30 +402,30 @@
     controls.dampingFactor = 0.08;
     setCameraPreset('reset');
 
-    scene.add(new THREE.AmbientLight(0xf8fafc, 0.78));
-    const keyLight = new THREE.DirectionalLight(0xffffff, 0.95);
-    keyLight.position.set(2.5, 4.2, 3.2);
+    scene.add(new THREE.AmbientLight(0xffffff, 0.85));
+    const keyLight = new THREE.DirectionalLight(0xffffff, 1.05);
+    keyLight.position.set(2.5, 4.5, 3.5);
     scene.add(keyLight);
-    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.45);
-    fillLight.position.set(-2.5, 2.0, 2.0);
+    const fillLight = new THREE.DirectionalLight(0xe2e8f0, 0.55);
+    fillLight.position.set(-2.8, 2.2, 2.2);
     scene.add(fillLight);
-    const rimLight = new THREE.DirectionalLight(0xcbd5e1, 0.35);
+    const rimLight = new THREE.DirectionalLight(0xcbd5e1, 0.45);
     rimLight.position.set(0.0, 2.5, -3.2);
     scene.add(rimLight);
 
-    const grid = new THREE.GridHelper(6, 12, 0x38bdf8, 0x1e293b);
-    grid.material.transparent = true;
-    grid.material.opacity = 0.45;
-    scene.add(grid);
+    applySceneTheme(document.documentElement.dataset.theme === 'dark' ? 'dark' : 'light');
 
     robotRoot = new THREE.Group();
     robotRoot.position.y = H2_STAND_Y;
     scene.add(robotRoot);
 
+    robotTiltWrapper = new THREE.Group();
+    robotRoot.add(robotTiltWrapper);
+
     robotTiltGroup = new THREE.Group();
     // Map URDF (+X front, +Y left, +Z up) -> Three.js (+Z front, +X right, +Y up)
     robotTiltGroup.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
-    robotRoot.add(robotTiltGroup);
+    robotTiltWrapper.add(robotTiltGroup);
 
     if ('ResizeObserver' in window) {
       new ResizeObserver(resizeViewport).observe(container);
@@ -485,6 +535,40 @@
     }
     const ls = document.getElementById('loadingScreen');
     if (ls) ls.classList.add('done');
+    groundRobotToFloor();
+  }
+
+  function groundRobotToFloor() {
+    if (!robotRoot) return;
+    robotRoot.updateMatrixWorld(true);
+    _footBox.makeEmpty();
+    let hasFoot = false;
+    for (let i = 0; i < FOOT_LINKS.length; i++) {
+      const m = linkMeshes[FOOT_LINKS[i]];
+      if (m) {
+        _tmpBox.setFromObject(m);
+        if (!_tmpBox.isEmpty()) {
+          _footBox.union(_tmpBox);
+          hasFoot = true;
+        }
+      }
+    }
+    if (!hasFoot && robotTiltGroup) {
+      _footBox.setFromObject(robotTiltGroup);
+    }
+    if (!_footBox.isEmpty() && Number.isFinite(_footBox.min.y)) {
+      robotRoot.position.y -= _footBox.min.y;
+    }
+  }
+
+  function updateRobotFloorPose(odom) {
+    if (!robotRoot || !odom) return;
+    const x = Number(odom.x);
+    const y = Number(odom.y);
+    const yaw = Number(odom.yaw);
+    if (Number.isFinite(x)) robotRoot.position.z = x;
+    if (Number.isFinite(y)) robotRoot.position.x = y;
+    if (Number.isFinite(yaw)) robotRoot.rotation.set(0, yaw, 0);
   }
 
   const _tmpQ = new THREE.Quaternion();
@@ -506,16 +590,18 @@
       const p = jointData[jn].pivot;
       if (p && p.userData.originalQuaternion) p.quaternion.copy(p.userData.originalQuaternion);
     }
+    groundRobotToFloor();
   }
 
   function updatePelvisTilt(imu) {
-    if (!robotRoot) return;
+    const target = robotTiltWrapper || robotRoot;
+    if (!target) return;
     if (!followPelvisTilt || !imu || !imu.rpy) {
-      robotRoot.rotation.set(0, 0, 0);
+      target.rotation.set(0, 0, 0);
       return;
     }
     const [roll, pitch] = imu.rpy;
-    robotRoot.rotation.set(pitch, 0, roll);
+    target.rotation.set(pitch, 0, roll);
   }
 
   function drawHorizon(rollRad = 0, pitchRad = 0) {
@@ -564,13 +650,14 @@
       }).join('');
     }
 
-    // 2. Dance, Box & Motion Switching (RC)
+    // 2. RC Modes, Dance, Kung Fu & Box Switching (RC)
     const rcGrid = document.getElementById('rcControlGrid');
     if (rcGrid) {
-      const wantedCats = new Set(['motion', 'dance', 'box']);
-      const items = Object.entries(cat.rc_commands).filter(([, spec]) => wantedCats.has(spec.category));
+      const wantedCats = ['motion', 'kungfu', 'dance', 'box'];
+      const items = Object.entries(cat.rc_commands).filter(([, spec]) => wantedCats.includes(spec.category));
+      items.sort((a, b) => wantedCats.indexOf(a[1].category) - wantedCats.indexOf(b[1].category));
       rcGrid.innerHTML = items.map(([cid, spec]) => {
-        const cls = spec.priority === 'estop' ? 'danger' : (spec.confirm ? 'primary' : '');
+        const cls = spec.priority === 'estop' ? 'danger' : (spec.confirm || spec.category === 'motion' ? 'primary' : '');
         const sub = spec.clearance ? `${spec.combo} · ${spec.clearance}` : spec.combo;
         return `<button class="btn ${cls}" data-rc-cmd="${escapeHtml(cid)}" data-confirm="${spec.confirm ? 'true' : 'false'}" title="${escapeHtml(spec.note || '')}">
           <span>${escapeHtml(spec.label)}</span>
@@ -724,7 +811,9 @@
 
     refreshAllMeshColors();
     if (payload.positions && payload.positions.length) updateMotorPositions(payload.positions);
+    updateRobotFloorPose(st.odom);
     updatePelvisTilt(st.imu_pelvis);
+    groundRobotToFloor();
     renderMotorList();
     renderMotorInspector();
 
@@ -1413,6 +1502,13 @@
     });
 
     // Camera Popup
+    const themeToggleBtn = document.getElementById('themeToggleBtn');
+    if (themeToggleBtn) {
+      themeToggleBtn.addEventListener('click', () => {
+        const next = document.documentElement.dataset.theme === 'dark' ? 'light' : 'dark';
+        applyTheme(next);
+      });
+    }
     const camPopup = document.getElementById('cameraPopup');
     const camImg = document.getElementById('cameraStreamImg');
     const camOverlay = document.getElementById('camOverlayMsg');
@@ -1614,7 +1710,10 @@
   }
 
   async function init() {
+    let savedTheme = 'light';
+    try { savedTheme = localStorage.getItem('h2_theme') || 'light'; } catch (_) {}
     initScene();
+    applyTheme(savedTheme);
     const [cfg, cat] = await Promise.all([
       fetch('/api/config').then((r) => r.json()).catch(() => runtimeCfg),
       fetch('/api/catalog').then((r) => r.json()),

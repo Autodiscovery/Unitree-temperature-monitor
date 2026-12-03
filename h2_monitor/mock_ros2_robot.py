@@ -16,6 +16,7 @@ import sys
 import time
 
 from .api_catalog import SERVICES
+from .gazebo_bridge import MOTOR_JOINT_NAMES, GazeboH2Bridge
 from .simulator import H2Simulator
 from .transports.ros2_transport import sanitize_cyclonedds_uri
 
@@ -24,11 +25,15 @@ def main() -> None:
     ap = argparse.ArgumentParser(description="Standalone ROS 2 Mock Unitree H2 Robot")
     ap.add_argument("--domain", type=int, default=0, help="ROS_DOMAIN_ID (default: 0)")
     ap.add_argument("--rate", type=float, default=30.0, help="Telemetry publish rate Hz (default: 30)")
+    ap.add_argument("--gazebo", action="store_true", help="Bridge 31-DoF state and base pose into Gazebo Harmonic")
+    ap.add_argument("--gz-world", default="h2_world", help="Gazebo world name (default: h2_world)")
+    ap.add_argument("--gz-model", default="H2", help="Gazebo model name (default: H2)")
     args = ap.parse_args()
 
     try:
         import rclpy
         from rclpy.signals import SignalHandlerOptions
+        from sensor_msgs.msg import JointState
         from std_msgs.msg import String as RosString
     except ImportError as exc:
         sys.exit(f"ROS 2 (rclpy) not found: {exc}")
@@ -48,8 +53,10 @@ def main() -> None:
 
     node = rclpy.create_node("h2_mock_robot")
     sim = H2Simulator()
+    gz_bridge = GazeboH2Bridge(world_name=args.gz_world, model_name=args.gz_model) if args.gazebo else None
 
     tel_pub = node.create_publisher(RosString, "/h2_sim/telemetry", 10)
+    joint_pub = node.create_publisher(JointState, "/joint_states", 10)
     resp_pubs = {}
     json_resp_pubs = {}
 
@@ -79,6 +86,9 @@ def main() -> None:
                     d = json.loads(msg.data)
                 except Exception:
                     return
+                if "rc_cmd" in d:
+                    sim.trigger_rc_command(str(d["rc_cmd"]))
+                    return
                 if "rc_frame" in d:
                     rc = d["rc_frame"]
                     if sim.fsm_id in (601, 701, 703):
@@ -105,13 +115,25 @@ def main() -> None:
         snap = sim.step()
         tel_pub.publish(RosString(data=json.dumps(snap, separators=(",", ":"))))
 
+        js = JointState()
+        js.header.stamp = node.get_clock().now().to_msg()
+        js.name = list(MOTOR_JOINT_NAMES)
+        js.position = [float(p.get("position", 0.0)) for p in snap.get("positions", [])]
+        joint_pub.publish(js)
+
+        if gz_bridge is not None:
+            gz_bridge.publish_state(snap)
+
     node.create_timer(period, _tick)
-    node.get_logger().info(f"H2 Mock ROS 2 Robot running on domain {args.domain} @ {args.rate:.0f} Hz")
+    gz_note = f" + Gazebo({args.gz_world}/{args.gz_model})" if gz_bridge is not None else ""
+    node.get_logger().info(f"H2 Mock ROS 2 Robot running on domain {args.domain} @ {args.rate:.0f} Hz{gz_note}")
     try:
         rclpy.spin(node)
     except KeyboardInterrupt:
         pass
     finally:
+        if gz_bridge is not None:
+            gz_bridge.close()
         node.destroy_node()
         if rclpy.ok():
             rclpy.shutdown()
