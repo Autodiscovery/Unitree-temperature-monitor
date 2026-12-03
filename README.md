@@ -16,6 +16,7 @@
 | **Read APIs, safety & docs** | [6. Deep Reference (Expand When Needed)](#6-deep-reference-expand-when-needed) |
 
 ---
+<img width="1682" height="1327" alt="Screenshot from 2026-12-03 15-18-45" src="https://github.com/user-attachments/assets/b02dec13-fbe0-467a-aa0f-baf6c23bdd52" />
 
 ## 1. Run in Simulation (Pick ONE)
 
@@ -45,7 +46,10 @@ Expected Terminal 2 output:
 
  * Serving Flask app 'h2_monitor.server'
  * Debug mode: off
+
 ```
+<img width="988" height="854" alt="image" src="https://github.com/user-attachments/assets/0bda4174-391c-410b-b105-1d728e45f2f5" />
+
 
 > [!TIP]
 > Prefer one terminal? Run `./sim/gazebo/launch_h2_gazebo.sh` (without `--sim-only`) to launch Gazebo, the ROS 2 bridge, and the dashboard together.
@@ -179,6 +183,7 @@ python3 dashboard_3d.py --robot h2 --simulate --port 8084
 - **Head Camera Topics (Sim & Hardware):** Subscribes to `/camera/image_raw`, `/camera/image_raw/compressed`, and `/camera/color/image_raw` (streamed via `/api/camera/snapshot` and `/api/camera/stream`).
 
 </details>
+<img width="500" height="658" alt="Screenshot from 2026-12-03 13-34-46" src="https://github.com/user-attachments/assets/3e8c7683-bce1-4808-b9a4-654e04d64c45" />
 
 <details>
 <summary><strong>6-Layer Safety Interlocks (ISO/CD 25785-1 &amp; A2-W Pattern)</strong></summary>
