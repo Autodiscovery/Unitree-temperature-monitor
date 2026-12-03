@@ -247,6 +247,7 @@
     "dashboard_3d.py"
    ],
    "tests": [
+    "test_http_integration::test_sim_camera_snapshot_returns_jpeg",
     "test_http_integration::test_status_catalog_health_and_urdf_endpoints",
     "test_ros2_transport::test_active_topic_scanner_drops_subscriptions_after_6s_idle",
     "test_ros2_transport::test_gazebo_sdf_builder_has_31_joints_and_valid_xml",
