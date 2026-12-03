@@ -1,0 +1,63 @@
+name: H2 Dashboard CI
+
+on:
+  push:
+    branches: [H2, main]
+  pull_request:
+    branches: [H2, main]
+
+jobs:
+  verify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.12"
+
+      - uses: actions/setup-node@v4
+        with:
+          node-version: "20"
+
+      - name: Install system tools (graphviz, pandoc)
+        run: |
+          sudo apt-get update
+          sudo apt-get install -y graphviz pandoc
+
+      - name: Install Python dependencies
+        run: |
+          python -m pip install --upgrade pip
+          pip install flask psutil pyyaml pytest matplotlib
+
+      - name: Check JS & Python syntax
+        run: |
+          node --check assets/h2_ui/app.js
+          python -m py_compile dashboard_3d.py h2_monitor/*.py h2_monitor/transports/*.py
+
+      - name: Run unit, integration & fuzz tests
+        run: |
+          mkdir -p reports
+          pytest -v --junitxml=reports/junit.xml
+
+      - name: Generate ADR matrices, tuning plots, traceability & HTML report
+        run: |
+          python docs/figures/adr_matrices.py
+          python tools/plot_tuning.py
+          python tools/traceability.py --junit reports/junit.xml
+          python -c "import json; tr=json.load(open('reports/traceability.json')); assert not tr['flags'], tr['flags']"
+          python tools/test_report.py
+
+      - name: Build Design Description Document (.docx)
+        run: |
+          python tools/build_ddd.py
+
+      - name: Upload CI Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: h2-dashboard-verification
+          path: |
+            reports/index.html
+            reports/traceability.md
+            reports/junit.xml
+            docs/design/Unitree_H2_Dashboard_DDD.docx
