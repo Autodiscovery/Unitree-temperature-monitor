@@ -1,3544 +1,545 @@
 <!DOCTYPE html>
 <html lang="en">
-
 <head>
-    <meta charset="UTF-8">
-    <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Unitree H2 EDU — 3D Status Monitor</title>
-    <script src="/assets/js/socket.io.min.js"></script>
-    <script src="/assets/js/three.min.js"></script>
-    <script src="/assets/js/STLLoader.js"></script>
-    <script src="/assets/js/OrbitControls.js"></script>
-    <style>
-        :root {
-            --bg-0: #0b0e17;
-            --bg-1: #121728;
-            --panel: rgba(15, 20, 36, 0.78);
-            --panel-border: rgba(148, 163, 184, 0.18);
-            --text: #f1f5f9;
-            --muted: #94a3b8;
-            --accent: #38bdf8;
-            --accent-2: #818cf8;
-            --ok: #10b981;
-            --warn: #f59e0b;
-            --err: #ef4444;
-        }
-
-        * {
-            margin: 0;
-            padding: 0;
-            box-sizing: border-box;
-        }
-
-        body {
-            font-family: -apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, 'Helvetica Neue', Arial, sans-serif;
-            background: radial-gradient(circle at 50% 35%, #172038 0%, #0b0e17 75%);
-            color: var(--text);
-            overflow: hidden;
-            height: 100vh;
-            width: 100vw;
-            user-select: none;
-        }
-
-        .mono {
-            font-family: ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, monospace;
-        }
-
-        #canvas-container {
-            width: 100%;
-            height: 100vh;
-            position: relative;
-        }
-
-        /* Glass panel base */
-        .glass {
-            background: var(--panel);
-            backdrop-filter: blur(12px);
-            -webkit-backdrop-filter: blur(12px);
-            border: 1px solid var(--panel-border);
-            border-radius: 12px;
-            box-shadow: 0 8px 30px rgba(0, 0, 0, 0.38);
-        }
-
-        /* Top Header */
-        .header {
-            position: absolute;
-            top: 14px;
-            left: 14px;
-            right: 14px;
-            z-index: 100;
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 10px 18px;
-            gap: 12px;
-            flex-wrap: wrap;
-        }
-
-        .brand {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-        }
-
-        .brand-title {
-            font-size: 1.15rem;
-            font-weight: 700;
-            letter-spacing: -0.01em;
-            background: linear-gradient(135deg, #38bdf8 0%, #818cf8 100%);
-            -webkit-background-clip: text;
-            -webkit-text-fill-color: transparent;
-            background-clip: text;
-        }
-
-        .badge {
-            font-size: 0.72rem;
-            font-weight: 600;
-            padding: 3px 8px;
-            border-radius: 999px;
-            background: rgba(56, 189, 248, 0.14);
-            border: 1px solid rgba(56, 189, 248, 0.32);
-            color: #7dd3fc;
-            white-space: nowrap;
-        }
-
-        .header-pills {
-            display: flex;
-            align-items: center;
-            gap: 10px;
-            flex-wrap: wrap;
-        }
-
-        .pill {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            padding: 5px 11px;
-            border-radius: 999px;
-            font-size: 0.78rem;
-            font-weight: 600;
-            background: rgba(30, 41, 59, 0.72);
-            border: 1px solid rgba(148, 163, 184, 0.2);
-            color: var(--text);
-        }
-
-        .pill.ok {
-            border-color: rgba(16, 185, 129, 0.45);
-            background: rgba(16, 185, 129, 0.14);
-            color: #6ee7b7;
-        }
-
-        .pill.warn {
-            border-color: rgba(245, 158, 11, 0.45);
-            background: rgba(245, 158, 11, 0.14);
-            color: #fcd34d;
-        }
-
-        .pill.err {
-            border-color: rgba(239, 68, 68, 0.5);
-            background: rgba(239, 68, 68, 0.16);
-            color: #fca5a5;
-        }
-
-        .dot {
-            width: 8px;
-            height: 8px;
-            border-radius: 50%;
-            background: var(--err);
-            flex-shrink: 0;
-        }
-
-        .dot.ok {
-            background: var(--ok);
-            box-shadow: 0 0 8px rgba(16, 185, 129, 0.8);
-            animation: pulse 2s infinite;
-        }
-
-        .dot.warn {
-            background: var(--warn);
-        }
-
-        @keyframes pulse {
-            0%, 100% { opacity: 1; }
-            50% { opacity: 0.45; }
-        }
-
-        /* Sidebars */
-        .left-col {
-            position: absolute;
-            top: 72px;
-            left: 14px;
-            bottom: 86px;
-            width: 288px;
-            z-index: 90;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            overflow-y: auto;
-            padding-right: 2px;
-        }
-
-        .right-col {
-            position: absolute;
-            top: 72px;
-            right: 14px;
-            bottom: 14px;
-            width: 310px;
-            z-index: 90;
-            display: flex;
-            flex-direction: column;
-            gap: 10px;
-            overflow: hidden;
-        }
-
-        .left-col::-webkit-scrollbar,
-        .motor-list::-webkit-scrollbar {
-            width: 5px;
-        }
-
-        .left-col::-webkit-scrollbar-thumb,
-        .motor-list::-webkit-scrollbar-thumb {
-            background: rgba(148, 163, 184, 0.3);
-            border-radius: 3px;
-        }
-
-        .card {
-            padding: 12px 14px;
-        }
-
-        .card-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            margin-bottom: 9px;
-        }
-
-        .card-title {
-            font-size: 0.78rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: #cbd5e1;
-        }
-
-        .card-sub {
-            font-size: 0.72rem;
-            color: var(--muted);
-        }
-
-        .kv-row {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            padding: 4px 0;
-            font-size: 0.81rem;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.09);
-        }
-
-        .kv-row:last-child {
-            border-bottom: none;
-        }
-
-        .kv-label {
-            color: var(--muted);
-        }
-
-        .kv-val {
-            font-weight: 600;
-            color: var(--text);
-        }
-
-        /* Progress Bar */
-        .bar-track {
-            width: 100%;
-            height: 7px;
-            background: rgba(148, 163, 184, 0.16);
-            border-radius: 999px;
-            overflow: hidden;
-            margin: 6px 0 8px;
-        }
-
-        .bar-fill {
-            height: 100%;
-            width: 0%;
-            background: linear-gradient(90deg, #10b981, #38bdf8);
-            border-radius: 999px;
-            transition: width 0.4s ease;
-        }
-
-        .bar-fill.warn {
-            background: linear-gradient(90deg, #f59e0b, #fbbf24);
-        }
-
-        .bar-fill.err {
-            background: linear-gradient(90deg, #ef4444, #f97316);
-        }
-
-        /* Mini stat grid */
-        .stat-grid {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 6px;
-            margin-bottom: 8px;
-        }
-
-        .stat-box {
-            background: rgba(30, 41, 59, 0.55);
-            border: 1px solid rgba(148, 163, 184, 0.12);
-            border-radius: 8px;
-            padding: 6px 7px;
-            text-align: center;
-        }
-
-        .stat-box .lbl {
-            font-size: 0.68rem;
-            color: var(--muted);
-            display: block;
-        }
-
-        .stat-box .val {
-            font-size: 0.92rem;
-            font-weight: 700;
-            margin-top: 2px;
-            display: block;
-        }
-
-        .temp-chip-row {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 5px;
-            margin-top: 5px;
-        }
-
-        .chip {
-            font-size: 0.72rem;
-            padding: 2px 7px;
-            border-radius: 6px;
-            background: rgba(30, 41, 59, 0.7);
-            border: 1px solid rgba(148, 163, 184, 0.16);
-        }
-
-        .c-ok { color: #34d399; }
-        .c-warn { color: #fbbf24; }
-        .c-err { color: #f87171; }
-        .c-info { color: #7dd3fc; }
-
-        /* Controls */
-        .btn-grid {
-            display: grid;
-            grid-template-columns: 1fr 1fr;
-            gap: 6px;
-            margin-bottom: 8px;
-        }
-
-        .btn-grid-4 {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 5px;
-        }
-
-        .ctrl-btn {
-            padding: 6px 8px;
-            font-size: 0.76rem;
-            font-weight: 600;
-            border-radius: 7px;
-            background: rgba(51, 65, 85, 0.55);
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            color: #e2e8f0;
-            cursor: pointer;
-            transition: all 0.18s ease;
-            white-space: nowrap;
-        }
-
-        .ctrl-btn:hover {
-            background: rgba(56, 189, 248, 0.22);
-            border-color: rgba(56, 189, 248, 0.45);
-        }
-
-        .ctrl-btn.active {
-            background: rgba(56, 189, 248, 0.28);
-            border-color: rgba(56, 189, 248, 0.72);
-            color: #ffffff;
-        }
-
-        .select-row {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-            margin-bottom: 8px;
-            font-size: 0.78rem;
-            color: var(--muted);
-        }
-
-        select {
-            background: rgba(15, 23, 42, 0.85);
-            color: var(--text);
-            border: 1px solid rgba(148, 163, 184, 0.28);
-            border-radius: 6px;
-            padding: 4px 8px;
-            font-size: 0.76rem;
-            outline: none;
-            cursor: pointer;
-        }
-
-        /* Selected Motor Inspector */
-        .inspector-card {
-            display: none;
-        }
-
-        .inspector-card.visible {
-            display: block;
-        }
-
-        .close-btn {
-            background: rgba(239, 68, 68, 0.22);
-            border: 1px solid rgba(239, 68, 68, 0.45);
-            color: #fecaca;
-            width: 22px;
-            height: 22px;
-            border-radius: 50%;
-            font-size: 14px;
-            line-height: 1;
-            cursor: pointer;
-            display: inline-flex;
-            align-items: center;
-            justify-content: center;
-        }
-
-        .close-btn:hover {
-            background: rgba(239, 68, 68, 0.45);
-        }
-
-        /* 31-Motor List */
-        .motors-card {
-            display: flex;
-            flex-direction: column;
-            min-height: 0;
-            flex: 1;
-        }
-
-        .group-tabs {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 4px;
-            margin-bottom: 8px;
-        }
-
-        .gtab {
-            padding: 3px 7px;
-            font-size: 0.7rem;
-            font-weight: 600;
-            border-radius: 6px;
-            background: rgba(30, 41, 59, 0.65);
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            color: var(--muted);
-            cursor: pointer;
-        }
-
-        .gtab.active {
-            background: rgba(56, 189, 248, 0.24);
-            border-color: rgba(56, 189, 248, 0.6);
-            color: #fff;
-        }
-
-        .motor-list {
-            overflow-y: auto;
-            flex: 1;
-            min-height: 100px;
-            display: flex;
-            flex-direction: column;
-            gap: 4px;
-            padding-right: 3px;
-        }
-
-        .motor-row {
-            display: grid;
-            grid-template-columns: 26px 1fr 48px 52px;
-            align-items: center;
-            gap: 6px;
-            padding: 5px 8px;
-            border-radius: 7px;
-            background: rgba(30, 41, 59, 0.45);
-            border: 1px solid transparent;
-            cursor: pointer;
-            font-size: 0.76rem;
-            transition: background 0.15s ease, border-color 0.15s ease;
-        }
-
-        .motor-row:hover {
-            background: rgba(56, 189, 248, 0.14);
-            border-color: rgba(56, 189, 248, 0.35);
-        }
-
-        .motor-row.selected {
-            background: rgba(56, 189, 248, 0.24);
-            border-color: rgba(56, 189, 248, 0.75);
-        }
-
-        .motor-row.fault {
-            border-left: 3px solid var(--warn);
-        }
-
-        .m-id {
-            color: var(--muted);
-            font-size: 0.7rem;
-        }
-
-        .m-name {
-            white-space: nowrap;
-            overflow: hidden;
-            text-overflow: ellipsis;
-            font-weight: 500;
-        }
-
-        .m-temp {
-            text-align: right;
-            font-weight: 700;
-        }
-
-        .m-ang {
-            text-align: right;
-            color: var(--muted);
-            font-size: 0.72rem;
-        }
-
-        /* Bottom-left Legend */
-        .legend {
-            position: absolute;
-            bottom: 14px;
-            left: 14px;
-            z-index: 90;
-            width: 288px;
-            padding: 10px 14px;
-        }
-
-        .gradient-bar {
-            width: 100%;
-            height: 12px;
-            background: linear-gradient(to right,
-                    #3b82f6 0%,
-                    #06b6d4 20%,
-                    #10b981 40%,
-                    #fbbf24 60%,
-                    #f97316 80%,
-                    #ef4444 100%);
-            border-radius: 999px;
-            margin: 6px 0 5px;
-        }
-
-        .gradient-labels {
-            display: flex;
-            justify-content: space-between;
-            font-size: 0.72rem;
-            color: var(--muted);
-        }
-
-        /* Loading Screen */
-        .loading-screen {
-            position: absolute;
-            inset: 0;
-            background: radial-gradient(circle at 50% 40%, #172038 0%, #0b0e17 80%);
-            display: flex;
-            flex-direction: column;
-            justify-content: center;
-            align-items: center;
-            z-index: 1000;
-            transition: opacity 0.4s ease;
-        }
-
-        .loading-screen.hidden {
-            opacity: 0;
-            pointer-events: none;
-        }
-
-        .loader {
-            width: 52px;
-            height: 52px;
-            border: 3px solid rgba(56, 189, 248, 0.25);
-            border-top-color: #38bdf8;
-            border-radius: 50%;
-            animation: spin 0.9s linear infinite;
-        }
-
-        @keyframes spin {
-            to { transform: rotate(360deg); }
-        }
-
-        .loading-text {
-            margin-top: 16px;
-            font-size: 1.05rem;
-            font-weight: 600;
-        }
-
-        .loading-progress {
-            margin-top: 6px;
-            font-size: 0.85rem;
-            color: var(--muted);
-        }
-
-        @media (max-width: 980px) {
-            .left-col, .legend { width: 230px; }
-            .right-col { width: 250px; }
-        }
-
-        /* Camera Trigger Pill */
-        .cam-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            padding: 5px 12px;
-            border-radius: 999px;
-            font-size: 0.78rem;
-            font-weight: 600;
-            background: rgba(56, 189, 248, 0.16);
-            border: 1px solid rgba(56, 189, 248, 0.45);
-            color: #e0f2fe;
-            cursor: pointer;
-            transition: all 0.18s ease;
-        }
-
-        .cam-btn:hover {
-            background: rgba(56, 189, 248, 0.28);
-            border-color: rgba(56, 189, 248, 0.8);
-            transform: translateY(-1px);
-        }
-
-        .cam-btn.active {
-            background: rgba(16, 185, 129, 0.22);
-            border-color: rgba(16, 185, 129, 0.65);
-            color: #a7f3d0;
-        }
-
-        /* Floating Draggable Camera Pop-up */
-        .camera-popup {
-            position: fixed;
-            top: 84px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 640px;
-            min-width: 340px;
-            max-width: 94vw;
-            z-index: 300;
-            display: none;
-            flex-direction: column;
-            overflow: hidden;
-            resize: both;
-            border: 1px solid rgba(56, 189, 248, 0.38);
-            box-shadow: 0 20px 55px rgba(0, 0, 0, 0.65);
-        }
-
-        .camera-popup.visible {
-            display: flex;
-        }
-
-        .camera-popup.large {
-            width: 880px;
-        }
-
-        .camera-popup.fullscreen {
-            top: 14px !important;
-            left: 14px !important;
-            transform: none !important;
-            width: calc(100vw - 28px) !important;
-            height: calc(100vh - 28px) !important;
-            max-width: none;
-            resize: none;
-        }
-
-        .cam-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 10px;
-            padding: 9px 12px;
-            background: rgba(15, 23, 42, 0.92);
-            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-            cursor: move;
-        }
-
-        .cam-title-group {
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            min-width: 0;
-        }
-
-        .cam-title {
-            font-size: 0.82rem;
-            font-weight: 700;
-            letter-spacing: 0.03em;
-            color: #f1f5f9;
-            white-space: nowrap;
-        }
-
-        .cam-meta {
-            font-size: 0.72rem;
-            color: #7dd3fc;
-            white-space: nowrap;
-        }
-
-        .cam-actions {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .cam-mini-btn {
-            padding: 3px 8px;
-            font-size: 0.72rem;
-            font-weight: 600;
-            border-radius: 6px;
-            background: rgba(51, 65, 85, 0.65);
-            border: 1px solid rgba(148, 163, 184, 0.24);
-            color: #e2e8f0;
-            cursor: pointer;
-            transition: background 0.15s ease;
-            white-space: nowrap;
-        }
-
-        .cam-mini-btn:hover {
-            background: rgba(56, 189, 248, 0.28);
-            border-color: rgba(56, 189, 248, 0.55);
-        }
-
-        .cam-mini-btn.active {
-            background: rgba(245, 158, 11, 0.25);
-            border-color: rgba(245, 158, 11, 0.6);
-            color: #fde68a;
-        }
-
-        .cam-body {
-            position: relative;
-            background: #020617;
-            aspect-ratio: 16 / 9;
-            width: 100%;
-            flex: 1;
-            display: flex;
-            align-items: center;
-            justify-content: center;
-            overflow: hidden;
-        }
-
-        .camera-popup.fullscreen .cam-body {
-            aspect-ratio: auto;
-        }
-
-        #cameraStreamImg {
-            width: 100%;
-            height: 100%;
-            object-fit: contain;
-            display: block;
-            background: #020617;
-        }
-
-        .cam-overlay-msg {
-            position: absolute;
-            inset: 0;
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            justify-content: center;
-            gap: 8px;
-            background: rgba(2, 6, 23, 0.82);
-            color: #cbd5e1;
-            font-size: 0.85rem;
-            text-align: center;
-            padding: 16px;
-        }
-
-        .cam-overlay-msg.hidden {
-            display: none;
-        }
-
-        .cam-footer {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            padding: 6px 12px;
-            background: rgba(15, 23, 42, 0.9);
-            border-top: 1px solid rgba(148, 163, 184, 0.14);
-            font-size: 0.72rem;
-            color: var(--muted);
-        }
-
-        /* Remote Control Trigger Pill */
-        .rc-trigger-btn {
-            display: inline-flex;
-            align-items: center;
-            gap: 7px;
-            padding: 5px 12px;
-            border-radius: 999px;
-            font-size: 0.78rem;
-            font-weight: 600;
-            background: rgba(129, 140, 248, 0.18);
-            border: 1px solid rgba(129, 140, 248, 0.5);
-            color: #e0e7ff;
-            cursor: pointer;
-            transition: all 0.18s ease;
-        }
-
-        .rc-trigger-btn:hover {
-            background: rgba(129, 140, 248, 0.3);
-            border-color: rgba(129, 140, 248, 0.85);
-            transform: translateY(-1px);
-        }
-
-        .rc-trigger-btn.active {
-            background: rgba(16, 185, 129, 0.22);
-            border-color: rgba(16, 185, 129, 0.65);
-            color: #a7f3d0;
-        }
-
-        /* Floating Draggable Remote Control Pop-up */
-        .remote-popup {
-            position: fixed;
-            top: 78px;
-            left: 50%;
-            transform: translateX(-50%);
-            width: 600px;
-            min-width: 390px;
-            max-width: 95vw;
-            max-height: 84vh;
-            z-index: 310;
-            display: none;
-            flex-direction: column;
-            overflow: hidden;
-            resize: both;
-            border: 1px solid rgba(129, 140, 248, 0.45);
-            box-shadow: 0 22px 60px rgba(0, 0, 0, 0.72);
-        }
-
-        .remote-popup.visible {
-            display: flex;
-        }
-
-        .rc-header {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            padding: 9px 12px;
-            background: rgba(15, 23, 42, 0.94);
-            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
-            cursor: move;
-            flex-shrink: 0;
-        }
-
-        .rc-estop-btn {
-            padding: 4px 10px;
-            font-size: 0.73rem;
-            font-weight: 800;
-            letter-spacing: 0.04em;
-            border-radius: 6px;
-            background: rgba(239, 68, 68, 0.88);
-            border: 1px solid rgba(254, 202, 202, 0.65);
-            color: #ffffff;
-            cursor: pointer;
-            box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
-            transition: all 0.15s ease;
-            white-space: nowrap;
-        }
-
-        .rc-estop-btn:hover {
-            background: #dc2626;
-            transform: scale(1.03);
-        }
-
-        .rc-status-bar {
-            display: flex;
-            align-items: center;
-            justify-content: space-between;
-            gap: 10px;
-            padding: 6px 12px;
-            background: rgba(15, 23, 42, 0.72);
-            border-bottom: 1px solid rgba(148, 163, 184, 0.12);
-            font-size: 0.74rem;
-            flex-shrink: 0;
-        }
-
-        .rc-progress-wrap {
-            flex: 1;
-            display: flex;
-            align-items: center;
-            gap: 8px;
-            min-width: 0;
-        }
-
-        .rc-progress-track {
-            width: 96px;
-            height: 6px;
-            background: rgba(148, 163, 184, 0.2);
-            border-radius: 999px;
-            overflow: hidden;
-            flex-shrink: 0;
-            display: none;
-        }
-
-        .rc-progress-track.active {
-            display: block;
-        }
-
-        .rc-progress-fill {
-            height: 100%;
-            width: 0%;
-            background: linear-gradient(90deg, #38bdf8, #818cf8);
-            transition: width 0.08s linear;
-        }
-
-        .rc-tabs {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 4px;
-            padding: 7px 10px;
-            background: rgba(15, 23, 42, 0.82);
-            border-bottom: 1px solid rgba(148, 163, 184, 0.14);
-            flex-shrink: 0;
-        }
-
-        .rc-tab {
-            padding: 6px 8px;
-            font-size: 0.76rem;
-            font-weight: 600;
-            border-radius: 7px;
-            background: rgba(30, 41, 59, 0.55);
-            border: 1px solid rgba(148, 163, 184, 0.18);
-            color: var(--muted);
-            cursor: pointer;
-            transition: all 0.15s ease;
-            text-align: center;
-            white-space: nowrap;
-        }
-
-        .rc-tab:hover {
-            color: var(--text);
-            border-color: rgba(129, 140, 248, 0.45);
-        }
-
-        .rc-tab.active {
-            background: rgba(129, 140, 248, 0.26);
-            border-color: rgba(129, 140, 248, 0.72);
-            color: #ffffff;
-        }
-
-        .rc-content {
-            padding: 10px 12px 12px;
-            overflow-y: auto;
-            flex: 1;
-            min-height: 0;
-            background: rgba(11, 14, 23, 0.78);
-        }
-
-        .rc-content::-webkit-scrollbar {
-            width: 5px;
-        }
-
-        .rc-content::-webkit-scrollbar-thumb {
-            background: rgba(148, 163, 184, 0.3);
-            border-radius: 3px;
-        }
-
-        .rc-pane {
-            display: none;
-            flex-direction: column;
-            gap: 10px;
-        }
-
-        .rc-pane.active {
-            display: flex;
-        }
-
-        .rc-section {
-            background: rgba(20, 28, 48, 0.68);
-            border: 1px solid rgba(148, 163, 184, 0.14);
-            border-radius: 10px;
-            padding: 9px 10px;
-        }
-
-        .rc-section-head {
-            display: flex;
-            justify-content: space-between;
-            align-items: center;
-            gap: 8px;
-            margin-bottom: 8px;
-        }
-
-        .rc-section-title {
-            font-size: 0.73rem;
-            font-weight: 700;
-            text-transform: uppercase;
-            letter-spacing: 0.06em;
-            color: #cbd5e1;
-        }
-
-        .rc-section-hint {
-            font-size: 0.69rem;
-            color: var(--muted);
-        }
-
-        .rc-grid-2 {
-            display: grid;
-            grid-template-columns: repeat(2, 1fr);
-            gap: 6px;
-        }
-
-        .rc-grid-3 {
-            display: grid;
-            grid-template-columns: repeat(3, 1fr);
-            gap: 6px;
-        }
-
-        .rc-grid-4 {
-            display: grid;
-            grid-template-columns: repeat(4, 1fr);
-            gap: 6px;
-        }
-
-        .rc-cmd-btn {
-            display: flex;
-            flex-direction: column;
-            align-items: flex-start;
-            justify-content: center;
-            gap: 2px;
-            padding: 7px 9px;
-            border-radius: 8px;
-            background: rgba(30, 41, 59, 0.72);
-            border: 1px solid rgba(148, 163, 184, 0.22);
-            color: #f1f5f9;
-            cursor: pointer;
-            transition: all 0.14s ease;
-            text-align: left;
-            min-height: 44px;
-        }
-
-        .rc-cmd-btn:hover {
-            background: rgba(56, 189, 248, 0.2);
-            border-color: rgba(56, 189, 248, 0.58);
-            transform: translateY(-1px);
-        }
-
-        .rc-cmd-btn:active,
-        .rc-cmd-btn.firing {
-            background: rgba(56, 189, 248, 0.34);
-            border-color: #38bdf8;
-            transform: translateY(0);
-        }
-
-        .rc-cmd-btn.warn {
-            border-color: rgba(245, 158, 11, 0.45);
-            background: rgba(245, 158, 11, 0.12);
-        }
-
-        .rc-cmd-btn.warn:hover {
-            background: rgba(245, 158, 11, 0.24);
-            border-color: rgba(245, 158, 11, 0.8);
-        }
-
-        .rc-cmd-btn.danger {
-            border-color: rgba(239, 68, 68, 0.52);
-            background: rgba(239, 68, 68, 0.16);
-        }
-
-        .rc-cmd-btn.danger:hover {
-            background: rgba(239, 68, 68, 0.32);
-            border-color: rgba(239, 68, 68, 0.85);
-        }
-
-        .rc-cmd-btn.indigo {
-            border-color: rgba(129, 140, 248, 0.45);
-            background: rgba(129, 140, 248, 0.14);
-        }
-
-        .rc-cmd-btn.indigo:hover {
-            background: rgba(129, 140, 248, 0.28);
-            border-color: rgba(129, 140, 248, 0.82);
-        }
-
-        .rc-cmd-btn.armed {
-            border-color: #f59e0b !important;
-            background: rgba(245, 158, 11, 0.32) !important;
-            box-shadow: 0 0 10px rgba(245, 158, 11, 0.4);
-        }
-
-        .rc-cmd-lbl {
-            font-size: 0.77rem;
-            font-weight: 600;
-            line-height: 1.2;
-        }
-
-        .rc-cmd-combo {
-            font-size: 0.67rem;
-            color: #94a3b8;
-            display: flex;
-            align-items: center;
-            gap: 4px;
-            width: 100%;
-            justify-content: space-between;
-        }
-
-        .rc-tag-short { color: #7dd3fc; }
-        .rc-tag-long { color: #fbbf24; }
-
-        .rc-tips-details {
-            font-size: 0.72rem;
-            color: var(--muted);
-            line-height: 1.48;
-        }
-
-        .rc-tips-details summary {
-            cursor: pointer;
-            font-weight: 600;
-            color: #cbd5e1;
-            outline: none;
-        }
-
-        .rc-tips-details ul {
-            margin: 6px 0 0 16px;
-            display: flex;
-            flex-direction: column;
-            gap: 3px;
-        }
-
-        /* Virtual Dual Joysticks */
-        .sticks-row {
-            display: flex;
-            justify-content: space-around;
-            align-items: center;
-            gap: 14px;
-            flex-wrap: wrap;
-            padding: 6px 0;
-        }
-
-        .stick-box {
-            display: flex;
-            flex-direction: column;
-            align-items: center;
-            gap: 6px;
-        }
-
-        .stick-pad {
-            position: relative;
-            width: 132px;
-            height: 132px;
-            border-radius: 50%;
-            background: radial-gradient(circle at center, rgba(30, 41, 59, 0.9) 0%, rgba(15, 23, 42, 0.95) 75%);
-            border: 1.5px solid rgba(56, 189, 248, 0.35);
-            touch-action: none;
-            cursor: grab;
-        }
-
-        .stick-pad::before,
-        .stick-pad::after {
-            content: '';
-            position: absolute;
-            background: rgba(148, 163, 184, 0.16);
-            pointer-events: none;
-        }
-
-        .stick-pad::before {
-            left: 50%;
-            top: 10px;
-            bottom: 10px;
-            width: 1px;
-        }
-
-        .stick-pad::after {
-            top: 50%;
-            left: 10px;
-            right: 10px;
-            height: 1px;
-        }
-
-        .stick-knob {
-            position: absolute;
-            left: 50%;
-            top: 50%;
-            width: 42px;
-            height: 42px;
-            margin-left: -21px;
-            margin-top: -21px;
-            border-radius: 50%;
-            background: radial-gradient(circle at 35% 35%, #7dd3fc, #0284c7);
-            border: 2px solid rgba(224, 242, 254, 0.85);
-            box-shadow: 0 4px 14px rgba(2, 132, 199, 0.5);
-            pointer-events: none;
-        }
-
-        .stick-meta {
-            font-size: 0.71rem;
-            color: var(--muted);
-            text-align: center;
-        }
-
-        /* Raw Gamepad Buttons */
-        .raw-pad-grid {
-            display: flex;
-            flex-wrap: wrap;
-            gap: 5px;
-        }
-
-        .raw-key-btn {
-            padding: 5px 9px;
-            font-size: 0.72rem;
-            font-weight: 700;
-            border-radius: 6px;
-            background: rgba(30, 41, 59, 0.78);
-            border: 1px solid rgba(148, 163, 184, 0.25);
-            color: #e2e8f0;
-            cursor: pointer;
-            user-select: none;
-            touch-action: none;
-        }
-
-        .raw-key-btn.held,
-        .raw-key-btn.latched {
-            background: rgba(56, 189, 248, 0.35);
-            border-color: #38bdf8;
-            color: #ffffff;
-        }
-
-        /* BrainCo Hands Controls */
-        .hand-status-row {
-            display: flex;
-            flex-wrap: wrap;
-            align-items: center;
-            justify-content: space-between;
-            gap: 8px;
-        }
-
-        .hand-pill-group {
-            display: flex;
-            align-items: center;
-            gap: 6px;
-            flex-wrap: wrap;
-        }
-
-        .seg-group {
-            display: inline-flex;
-            border-radius: 7px;
-            overflow: hidden;
-            border: 1px solid rgba(148, 163, 184, 0.25);
-        }
-
-        .seg-btn {
-            padding: 4px 10px;
-            font-size: 0.74rem;
-            font-weight: 600;
-            background: rgba(30, 41, 59, 0.65);
-            border: none;
-            color: var(--muted);
-            cursor: pointer;
-        }
-
-        .seg-btn.active {
-            background: rgba(56, 189, 248, 0.32);
-            color: #ffffff;
-        }
-
-        .finger-row {
-            display: grid;
-            grid-template-columns: 76px 1fr 42px 96px;
-            align-items: center;
-            gap: 8px;
-            padding: 4px 0;
-            font-size: 0.74rem;
-            border-bottom: 1px solid rgba(148, 163, 184, 0.08);
-        }
-
-        .finger-row:last-child {
-            border-bottom: none;
-        }
-
-        .finger-slider {
-            width: 100%;
-            accent-color: #38bdf8;
-            cursor: pointer;
-        }
-
-        .finger-live {
-            font-size: 0.68rem;
-            color: var(--muted);
-            text-align: right;
-            white-space: nowrap;
-        }
-    </style>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, viewport-fit=cover">
+  <title>Unitree H2 EDU · 3D Status & Command Console</title>
+  <link rel="stylesheet" href="/assets/h2_ui/app.css">
+  <script src="/assets/js/socket.io.min.js"></script>
+  <script src="/assets/js/three.min.js"></script>
+  <script src="/assets/js/STLLoader.js"></script>
+  <script src="/assets/js/OrbitControls.js"></script>
 </head>
-
 <body>
-    <!-- Loading Screen -->
-    <div class="loading-screen" id="loadingScreen">
-        <div class="loader"></div>
-        <div class="loading-text">Loading Unitree H2 EDU 3D Model</div>
-        <div class="loading-progress mono" id="loadingProgress">Fetching H2.urdf...</div>
+  <div class="loading-screen" id="loadingScreen">
+    <div class="spinner"></div>
+    <div style="font-weight:700;font-size:1.05rem;">Loading Unitree H2 31-DoF Model</div>
+    <div class="mono" id="loadingProgress" style="font-size:0.8rem;color:var(--muted);">Fetching H2.urdf...</div>
+  </div>
+
+  <!-- Sticky Header Bar -->
+  <header class="bar" id="mainHeader">
+    <div class="brand">
+      <span class="brand-dot"></span>
+      <div>
+        <div class="brand-title">Unitree H2 Console</div>
+        <div class="brand-sub">31-DoF · Sport / Arm / VUI / Hands</div>
+      </div>
     </div>
 
+    <div class="status-strip">
+      <span class="pill info mono" id="transportPill">SIM</span>
+      <span class="pill" id="ddsPill"><span class="dot" id="ddsDot"></span><span id="ddsText">Connecting...</span></span>
+      <span class="pill mono" id="fsmPill">FSM: --</span>
+      <span class="pill" id="faultPill">Thermal: --</span>
+    </div>
+
+    <!-- Always-Visible Header Posture / FSM Strip -->
+    <div class="posture-strip" role="group" aria-label="H2 Posture and Locomotion FSM" id="headerPostureStrip">
+      <button class="pz" data-fsm="1" data-tone="warn" title="Compliant Damping (sport API 7101, FSM 1)">Damp 1</button>
+      <button class="pz" data-fsm="3" data-tone="amber" title="Sit (sport API 7101, FSM 3)">Sit 3</button>
+      <button class="pz" data-fsm="2" data-tone="amber" title="Squat (sport API 7101, FSM 2)">Squat 2</button>
+      <button class="pz" data-fsm="4" data-tone="amber" title="Locked Stand (sport API 7101, FSM 4)">Locked 4</button>
+      <button class="pz" data-fsm="601" data-tone="ok" title="Walk / Run Locomotion (sport API 7101, FSM 601)">Walk 601</button>
+      <button class="pz" data-fsm="701" data-tone="ok" title="Standard Locomotion, upper limbs free (sport API 7101, FSM 701)">Std 701</button>
+    </div>
+
+    <div class="hdr-right">
+      <div class="battw" id="battWidget" data-state="" title="18S Battery SoC">
+        <svg viewBox="0 0 26 14" aria-hidden="true">
+          <rect class="cell" x="0.75" y="0.75" width="21.5" height="12.5" rx="2.5"/>
+          <rect class="tip" x="23" y="4.5" width="2.2" height="5" rx="1"/>
+          <rect class="fill" id="battFill" x="2.5" y="2.5" width="0" height="9" rx="1"/>
+        </svg>
+        <span class="batt-pct" id="battPct">--%</span>
+      </div>
+      <button class="hdr-icon-btn" id="cameraToggleBtn" title="Head Camera Feed (Shortcut: C)">Cam <span class="btn-lbl">Feed</span></button>
+      <button class="hdr-icon-btn" id="remoteToggleBtn" title="Virtual RC Sticks & Raw Pad (Shortcut: R)">RC <span class="btn-lbl">Pad</span></button>
+      <button class="btn-estop" id="estopBtn" title="Emergency Stop: StopMove + Compliant Damp (Shortcut: Space)">E-STOP <kbd>Space</kbd></button>
+    </div>
+  </header>
+
+  <!-- Alert Banners -->
+  <div class="banner banner-estop hidden" id="estopBanner" role="alert">
+    <span id="estopBannerText">E-STOP LATCHED: Velocity, Stand-Up, Dance, and Zero-Torque are blocked.</span>
+    <button class="btn inline primary" id="releaseEstopBtn">Release E-Stop</button>
+  </div>
+  <div class="banner banner-alert hidden" id="alertBanner" data-level="warn" role="alert">
+    <span id="alertBannerText"></span>
+    <button class="btn inline" id="muteAlertBtn">Mute</button>
+  </div>
+
+  <!-- Main Workspace -->
+  <main class="layout">
     <!-- 3D Viewport -->
-    <div id="canvas-container"></div>
+    <section class="viewport" aria-label="3D Robot View">
+      <div id="canvas-container"></div>
 
-    <!-- Top Header -->
-    <div class="header glass">
-        <div class="brand">
-            <span class="brand-title">Unitree H2 EDU Status Monitor</span>
-            <span class="badge mono">31 DoF · URDF</span>
-            <span class="badge mono" id="ifaceBadge">eth0</span>
+      <div class="view-cam-bar">
+        <button class="mini-chip" data-cam-preset="front">Front</button>
+        <button class="mini-chip" data-cam-preset="side">Side</button>
+        <button class="mini-chip" data-cam-preset="top">Top</button>
+        <button class="mini-chip" id="resetCamBtn">Reset</button>
+        <button class="mini-chip" id="toggleJoyBtn" title="Show/Hide Touch Joystick">Joystick</button>
+      </div>
+
+      <!-- Bottom-Left Telemetry HUD -->
+      <div class="hud-bl">
+        <div class="hud-card horizon-wrap">
+          <div class="horizon-row">
+            <canvas id="horizonCanvas" width="84" height="62" aria-label="IMU Artificial Horizon"></canvas>
+            <div class="hud-kv">
+              <div>Pelvis R/P: <span id="hudPelvisRP">--</span></div>
+              <div>Torso Δ: <span id="hudImuDelta">--</span></div>
+              <div>Pose: <span id="hudOdomPose">--</span></div>
+              <div>Vel: <span id="hudOdomVel">--</span></div>
+            </div>
+          </div>
         </div>
-        <div class="header-pills">
-            <div class="pill" id="ddsPill">
-                <span class="dot" id="ddsDot"></span>
-                <span id="ddsText">Connecting...</span>
-            </div>
-            <div class="pill" id="modePill">
-                <span>Mode:</span>
-                <span class="mono" id="modeText">--</span>
-            </div>
-            <div class="pill" id="batPill">
-                <span>BAT</span>
-                <span class="mono" id="batHeaderText">--%</span>
-            </div>
-            <div class="pill" id="faultPill">
-                <span id="faultHeaderText">Motors: --</span>
-            </div>
-            <button class="rc-trigger-btn" id="remoteToggleBtn" title="Toggle H2 Remote Control & BrainCo Hands (Shortcut: R)">
-                <span class="dot" id="rcBtnDot" style="background:#818cf8;"></span>
-                <span>Remote Control</span>
-            </button>
-            <button class="cam-btn" id="cameraToggleBtn" title="Toggle Live Head Camera Feed (Shortcut: C)">
-                <span class="dot" id="camBtnDot" style="background:#38bdf8;"></span>
-                <span>Camera Feed</span>
-            </button>
+        <div class="hud-card">
+          <div style="display:flex;justify-content:space-between;font-size:0.7rem;font-weight:700;">
+            <span id="legendLabel">Motor Temp (Avg °C)</span>
+            <span class="mono" id="hudMaxTemp">--°C</span>
+          </div>
+          <div class="temp-bar"></div>
+          <div class="temp-labels"><span>20°</span><span>45°</span><span>70°</span><span>100°C</span></div>
         </div>
-    </div>
+      </div>
 
-    <!-- Floating Camera Feed Pop-up -->
-    <div class="camera-popup glass" id="cameraPopup" role="dialog" aria-label="H2 Head Camera Feed">
-        <div class="cam-header" id="cameraDragHandle">
-            <div class="cam-title-group">
-                <span class="dot ok" id="camLiveDot"></span>
-                <span class="cam-title">H2 Head Camera</span>
-                <span class="cam-meta mono" id="camMetaText">Connecting...</span>
-            </div>
-            <div class="cam-actions">
-                <select id="camFpsSelect" title="Stream frame rate">
-                    <option value="5">5 FPS</option>
-                    <option value="10">10 FPS</option>
-                    <option value="15" selected>15 FPS</option>
-                    <option value="20">20 FPS</option>
-                </select>
-                <button class="cam-mini-btn" id="camPauseBtn" title="Pause / Resume stream">Pause</button>
-                <button class="cam-mini-btn" id="camSnapshotBtn" title="Download JPEG snapshot">Snapshot</button>
-                <button class="cam-mini-btn" id="camSizeBtn" title="Toggle popup size">Expand</button>
-                <button class="cam-mini-btn" id="camFullscreenBtn" title="Toggle fullscreen">Full</button>
-                <button class="close-btn" id="camCloseBtn" title="Close Camera (Esc)">×</button>
-            </div>
+      <!-- Desktop WASD Teleop HUD -->
+      <div class="keys" aria-label="Keyboard Driving">
+        <div class="keyrow">
+          <span class="key" data-k="KeyQ">Q<small>left</small></span>
+          <span class="key" data-k="KeyW">W<small>fwd</small></span>
+          <span class="key" data-k="KeyE">E<small>right</small></span>
         </div>
-        <div class="cam-body">
-            <img id="cameraStreamImg" alt="Unitree H2 Head Camera Feed">
-            <div class="cam-overlay-msg" id="camOverlayMsg">
-                <div class="loader" style="width:32px;height:32px;border-width:2px;"></div>
-                <span id="camOverlayText">Connecting to H2 videohub...</span>
-            </div>
+        <div class="keyrow">
+          <span class="key" data-k="KeyA">A<small>turn</small></span>
+          <span class="key" data-k="KeyS">S<small>back</small></span>
+          <span class="key" data-k="KeyD">D<small>turn</small></span>
         </div>
-        <div class="cam-footer mono">
-            <span id="camFooterLeft">Source: videohub (VideoClient)</span>
-            <span id="camFooterRight">Drag title bar · Resize corner · Press C to toggle</span>
+        <div class="keys-note">Walk/Std Loco only · Shift = 50% · Space = E-Stop</div>
+      </div>
+
+      <!-- Touch Thumb Driving Joystick (mobile / coarse pointers) -->
+      <div class="joy" id="touchJoy" role="group" aria-label="Touch Driving Joystick">
+        <div class="joy-speed-row">
+          <button class="joy-speed-step" id="joySpeedDn" aria-label="Slower">−</button>
+          <span class="joy-speed" id="joySpeedLbl">0.40 m/s</span>
+          <button class="joy-speed-step" id="joySpeedUp" aria-label="Faster">+</button>
         </div>
-    </div>
-
-    <!-- Floating Remote Control & BrainCo Hands Pop-up -->
-    <div class="remote-popup glass" id="remotePopup" role="dialog" aria-label="Unitree H2 Remote Control">
-        <div class="rc-header" id="remoteDragHandle">
-            <div class="cam-title-group">
-                <span class="dot ok" id="rcLiveDot"></span>
-                <span class="cam-title">H2 Remote Control</span>
-                <span class="cam-meta mono" id="rcModeBadge">--</span>
-                <span class="badge mono" id="rcArmBadge" style="display:none;">Arm</span>
-            </div>
-            <div class="cam-actions">
-                <button class="rc-estop-btn" id="rcEstopBtn" title="Immediate Damping: L2+B + LocoClient.Damp()">E-STOP DAMP</button>
-                <button class="close-btn" id="rcCloseBtn" title="Close Remote Control (Esc)">×</button>
-            </div>
+        <div class="joy-row">
+          <button class="joy-side" id="joyStrafeL" data-vy="1" aria-label="Strafe left">◀</button>
+          <div class="joy-base" id="joyDriveBase" aria-label="Drag to drive, release to stop">
+            <div class="joy-knob" id="joyDriveKnob"></div>
+          </div>
+          <button class="joy-side" id="joyStrafeR" data-vy="-1" aria-label="Strafe right">▶</button>
         </div>
+        <div class="joy-note">Hold &amp; drag · Release to stop</div>
+      </div>
+    </section>
 
-        <div class="rc-status-bar mono">
-            <div class="rc-progress-wrap">
-                <span id="rcStatusText" style="white-space:nowrap;overflow:hidden;text-overflow:ellipsis;">Ready — idle (no RC packets sent)</span>
-                <div class="rc-progress-track" id="rcProgressTrack">
-                    <div class="rc-progress-fill" id="rcProgressFill"></div>
-                </div>
-            </div>
-            <button class="cam-mini-btn" id="rcCancelBtn" style="display:none;">Cancel</button>
-        </div>
+    <!-- Right Tabbed Operator Dock -->
+    <aside class="dock" id="operatorDock">
+      <nav class="tabs" role="tablist" id="dockTabs">
+        <button class="tab" role="tab" data-tab="control" aria-selected="true">Control</button>
+        <button class="tab" role="tab" data-tab="actions" aria-selected="false">Actions</button>
+        <button class="tab" role="tab" data-tab="vui" aria-selected="false">VUI &amp; Sys</button>
+        <button class="tab" role="tab" data-tab="motors" aria-selected="false">Motors</button>
+        <button class="tab" role="tab" data-tab="topics" aria-selected="false">Topics</button>
+        <button class="tab" role="tab" data-tab="log" aria-selected="false">Log</button>
+      </nav>
 
-        <div class="rc-tabs" id="rcTabs">
-            <button class="rc-tab active" data-tab="modes">Modes &amp; Motion</button>
-            <button class="rc-tab" data-tab="actions">Actions &amp; Dance</button>
-            <button class="rc-tab" data-tab="drive">Drive / Pad</button>
-            <button class="rc-tab" data-tab="hands">BrainCo Hands</button>
-        </div>
+      <div class="tab-body">
+        <!-- TAB 1: CONTROL (Sport/Loco FSMs, Gait/Height, Velocity, Dance/Box) -->
+        <section class="tabpane active" data-pane="control">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">H2 Sport / Loco FSMs</span>
+              <span class="card-sub mono">sport · API 7101</span>
+            </div>
+            <div class="btn-grid" id="fsmGrid"></div>
+          </div>
 
-        <div class="rc-content">
-            <!-- TAB 1: Modes & Motion Control Switching -->
-            <div class="rc-pane active" data-pane="modes">
-                <div class="rc-section">
-                    <div class="rc-section-head">
-                        <span class="rc-section-title">Mode (H2)</span>
-                        <span class="rc-section-hint mono">★ Short press · Hold 5s for Damp Protect</span>
-                    </div>
-                    <div class="rc-grid-2">
-                        <button class="rc-cmd-btn warn" data-cmd="zero_moment" data-confirm="true">
-                            <span class="rc-cmd-lbl">Zero Moment</span>
-                            <span class="rc-cmd-combo mono"><span>L2 + Y</span><span class="rc-tag-short">★ Confirm</span></span>
-                        </button>
-                        <button class="rc-cmd-btn danger" data-cmd="damping">
-                            <span class="rc-cmd-lbl">① Damping</span>
-                            <span class="rc-cmd-combo mono"><span>L2 + B</span><span class="rc-tag-short">★ Instant</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="locked_standing">
-                            <span class="rc-cmd-lbl">② Locked Standing</span>
-                            <span class="rc-cmd-combo mono"><span>L2 + Up</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="lie_stand">
-                            <span class="rc-cmd-lbl">③ Lie &lt;-&gt; Stand</span>
-                            <span class="rc-cmd-combo mono"><span>L2 + X</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                    </div>
-                    <div style="margin-top:6px;">
-                        <button class="rc-cmd-btn danger" data-cmd="damping_protect" style="width:100%;">
-                            <span class="rc-cmd-lbl">① Damping Protection (Long-Press 5s)</span>
-                            <span class="rc-cmd-combo mono"><span>L2 + B (Hold 5s · Note II)</span><span class="rc-tag-long">▲ 5s</span></span>
-                        </button>
-                    </div>
-                </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Gait, Height &amp; Arm SDK</span>
+              <span class="card-sub mono">API 7102–7109</span>
+            </div>
+            <div class="field-row">
+              <button class="btn inline" id="balStandBtn" data-bal="0">Balance Stand (0)</button>
+              <button class="btn inline" id="balContBtn" data-bal="1">Continuous Gait (1)</button>
+            </div>
+            <div class="field-row">
+              <div class="field-col">
+                <div class="field-label"><span>Stand Height (7104)</span><span class="mono" id="standHeightVal">0.00 m</span></div>
+                <input type="range" id="standHeightSlider" min="-0.30" max="0.20" step="0.02" value="0.00">
+              </div>
+              <div class="field-col">
+                <div class="field-label"><span>Swing Height (7103)</span><span class="mono" id="swingHeightVal">0.08 m</span></div>
+                <input type="range" id="swingHeightSlider" min="0.02" max="0.25" step="0.01" value="0.08">
+              </div>
+            </div>
+            <div class="field-row">
+              <div class="seg-group" id="speedModeGroup">
+                <button class="seg-btn" data-speed-mode="0">Low</button>
+                <button class="seg-btn active" data-speed-mode="1">Normal</button>
+                <button class="seg-btn" data-speed-mode="2">High</button>
+              </div>
+              <button class="btn inline" id="armSdkToggleBtn" style="margin-left:auto;">Arm SDK: OFF</button>
+            </div>
+          </div>
 
-                <div class="rc-section">
-                    <div class="rc-section-head">
-                        <span class="rc-section-title">Motion Control Switching</span>
-                        <span class="rc-section-hint mono">▲ Auto-holds 2s</span>
-                    </div>
-                    <div class="rc-grid-3">
-                        <button class="rc-cmd-btn indigo" data-cmd="running_mode">
-                            <span class="rc-cmd-lbl">⑤ Running Mode</span>
-                            <span class="rc-cmd-combo mono"><span>R2 + A</span><span class="rc-tag-long">▲ 2s</span></span>
-                        </button>
-                        <button class="rc-cmd-btn indigo" data-cmd="regular_mode">
-                            <span class="rc-cmd-lbl">⑥ Regular Mode</span>
-                            <span class="rc-cmd-combo mono"><span>R1 + Y</span><span class="rc-tag-long">▲ 2s</span></span>
-                        </button>
-                        <button class="rc-cmd-btn indigo" data-cmd="dance_mode">
-                            <span class="rc-cmd-lbl">⑦ Dance Mode</span>
-                            <span class="rc-cmd-combo mono"><span>R1 + B</span><span class="rc-tag-long">▲ 2s</span></span>
-                        </button>
-                    </div>
-                </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Velocity Teleop</span>
+              <span class="card-sub mono">API 7105 · 0.4s deadman</span>
+            </div>
+            <div class="field-row">
+              <div class="field-col">
+                <div class="field-label"><span>Max Linear (m/s)</span><span class="mono" id="linLimitVal">0.40</span></div>
+                <input type="range" id="linLimitSlider" min="0.10" max="0.80" step="0.05" value="0.40">
+              </div>
+              <div class="field-col">
+                <div class="field-label"><span>Max Turn (rad/s)</span><span class="mono" id="angLimitVal">0.50</span></div>
+                <input type="range" id="angLimitSlider" min="0.10" max="0.80" step="0.05" value="0.50">
+              </div>
+            </div>
+            <div class="speed-meter"><div class="speed-meter-fill" id="speedMeterFill"></div></div>
+            <div class="vel-table">
+              <span class="h"></span><span class="h">vx</span><span class="h">vy</span><span class="h">ωz</span>
+              <span class="h">Cmd</span><span id="velCmdX">0.00</span><span id="velCmdY">0.00</span><span id="velCmdW">0.00</span>
+              <span class="h">Odom</span><span id="velOdomX">0.00</span><span id="velOdomY">0.00</span><span id="velOdomW">0.00</span>
+            </div>
+            <button class="btn inline danger" id="stopMoveBtn">StopMove (sport 7105 [0,0,0])</button>
+          </div>
 
-                <div class="rc-section">
-                    <div class="rc-section-head">
-                        <span class="rc-section-title">④ Box Out / In</span>
-                        <span class="rc-section-hint mono">1) L1+Up/Down ▲ 2s · 2-3) 2× START / SELECT ★</span>
-                    </div>
-                    <div class="rc-grid-4">
-                        <button class="rc-cmd-btn" data-cmd="box_out">
-                            <span class="rc-cmd-lbl">Box Out</span>
-                            <span class="rc-cmd-combo mono"><span>L1 + Up</span><span class="rc-tag-long">▲</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="box_in">
-                            <span class="rc-cmd-lbl">Box In</span>
-                            <span class="rc-cmd-combo mono"><span>L1 + Dn</span><span class="rc-tag-long">▲</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="box_prev">
-                            <span class="rc-cmd-lbl">Previous</span>
-                            <span class="rc-cmd-combo mono"><span>2× START</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="box_next">
-                            <span class="rc-cmd-lbl">Next</span>
-                            <span class="rc-cmd-combo mono"><span>2× SEL</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                    </div>
-                </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Dance &amp; Box Sequences</span>
+              <span class="card-sub mono">rt/wirelesscontroller</span>
+            </div>
+            <div class="btn-grid" id="rcControlGrid"></div>
+          </div>
+        </section>
 
-                <div class="rc-section">
-                    <details class="rc-tips-details">
-                        <summary>Unitree H2 RC Quick Reference &amp; Startup Flows (Notes I–VIII)</summary>
-                        <ul>
-                            <li><b>I.</b> ★ single short press; ▲ long press for 2s (timed automatically).</li>
-                            <li><b>II.</b> In motion control mode, long-pressing ① (L2+B) for 5s enters damping protection.</li>
-                            <li><b>III. Hang &amp; turn on:</b> Turn On → ① → ② → ⑤ → Demo → Hang → ① → Turn off. (② &amp; ⑤ require manual assistance.)</li>
-                            <li><b>IV. Lie down &amp; turn on:</b> Turn On → ① → ③ → Demo → ③ → Turn off.</li>
-                            <li><b>V. Box &amp; turn on:</b> Turn On → ① → ④ → Demo → ⑤ → ④ → Turn off. (L1+Up: Box Out; L1+Down: Box In.)</li>
-                            <li><b>VI.</b> Interactional motions run in <b>Regular Mode</b>; Dance movements run in <b>Dance Mode</b>.</li>
-                            <li><b>VII.</b> Double-click <b>START</b> to emergency-stop during Dance.</li>
-                            <li><b>VIII.</b> Double-click <b>Down</b> to emergency-stop during Interactional motions.</li>
-                        </ul>
-                    </details>
-                </div>
+        <!-- TAB 2: ACTIONS (Arm Actions 7106/7107, Punch 7108, BrainCo Revo2 Hands) -->
+        <section class="tabpane" data-pane="actions">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Arm Action Gestures</span>
+              <span class="card-sub mono">arm · API 7106 / 7107</span>
             </div>
+            <button class="btn inline danger" id="releaseArmQuickBtn">Release Arm (#99) — Return to Neutral</button>
+            <div class="btn-grid-3" id="armActionGrid"></div>
+          </div>
 
-            <!-- TAB 2: Interactional & Dance Movements -->
-            <div class="rc-pane" data-pane="actions">
-                <div class="rc-section">
-                    <div class="rc-section-head">
-                        <span class="rc-section-title">Interactional (Regular Mode)</span>
-                        <div style="display:flex;align-items:center;gap:6px;">
-                            <span class="rc-section-hint">Transport</span>
-                            <select id="rcTransportSelect" title="Virtual RC publishes rt/wirelesscontroller; Direct SDK calls G1ArmActionClient/LocoClient RPC">
-                                <option value="rc" selected>Virtual RC (DDS)</option>
-                                <option value="sdk">Direct SDK RPC</option>
-                            </select>
-                        </div>
-                    </div>
-                    <div class="rc-grid-3">
-                        <button class="rc-cmd-btn" data-cmd="handshake">
-                            <span class="rc-cmd-lbl">Handshake</span>
-                            <span class="rc-cmd-combo mono"><span>SEL + A</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="wave_hand">
-                            <span class="rc-cmd-lbl">Wave Hand</span>
-                            <span class="rc-cmd-combo mono"><span>SEL + Y</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="reject">
-                            <span class="rc-cmd-lbl">Reject</span>
-                            <span class="rc-cmd-combo mono"><span>SEL + X</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="face_wave">
-                            <span class="rc-cmd-lbl">Face Wave</span>
-                            <span class="rc-cmd-combo mono"><span>2× Y</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="right_kiss">
-                            <span class="rc-cmd-lbl">Right Kiss</span>
-                            <span class="rc-cmd-combo mono"><span>2× X</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="clap">
-                            <span class="rc-cmd-lbl">Clap</span>
-                            <span class="rc-cmd-combo mono"><span>2× A</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="right_raise">
-                            <span class="rc-cmd-lbl">Right Raise</span>
-                            <span class="rc-cmd-combo mono"><span>2× B</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="flex_left">
-                            <span class="rc-cmd-lbl">Flex Left</span>
-                            <span class="rc-cmd-combo mono"><span>2× Left</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn" data-cmd="flex_right">
-                            <span class="rc-cmd-lbl">Flex Right</span>
-                            <span class="rc-cmd-combo mono"><span>2× Right</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                    </div>
-                    <div class="rc-grid-2" style="margin-top:6px;">
-                        <button class="rc-cmd-btn danger" data-cmd="release">
-                            <span class="rc-cmd-lbl">Release / Stop Interactive</span>
-                            <span class="rc-cmd-combo mono"><span>2× Down (Note VIII)</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn indigo" data-cmd="stepping_standing">
-                            <span class="rc-cmd-lbl">Stepping / Standing</span>
-                            <span class="rc-cmd-combo mono"><span>START</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                    </div>
-                </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Sport Arm Tasks &amp; H2 Punch</span>
+              <span class="card-sub mono">sport · 7106 / 7108</span>
+            </div>
+            <div class="btn-grid" id="sportArmTaskGrid"></div>
+            <div class="field-row">
+              <input type="text" class="mono" id="punchParamsInput" value="0.2, 0.0, 0.35" aria-label="Punch API floats">
+              <button class="btn inline primary" id="sendPunchBtn" style="flex:none;">Punch (7108)</button>
+            </div>
+          </div>
 
-                <div class="rc-section">
-                    <div class="rc-section-head">
-                        <span class="rc-section-title">Dance Movements (Dance Mode)</span>
-                        <span class="rc-section-hint mono">Parentheses = clearance required</span>
-                    </div>
-                    <div class="rc-grid-2">
-                        <button class="rc-cmd-btn warn" data-cmd="dance_1">
-                            <span class="rc-cmd-lbl">Dance 1 (↓ 0.6m)</span>
-                            <span class="rc-cmd-combo mono"><span>R1 + Up</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn warn" data-cmd="dance_2">
-                            <span class="rc-cmd-lbl">Dance 2 (←0.6m, ↑1m)</span>
-                            <span class="rc-cmd-combo mono"><span>R1 + Down</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn warn" data-cmd="dance_3">
-                            <span class="rc-cmd-lbl">Dance 3 (→1.6m, ↓0.6m)</span>
-                            <span class="rc-cmd-combo mono"><span>R1 + Left</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                        <button class="rc-cmd-btn warn" data-cmd="dance_4">
-                            <span class="rc-cmd-lbl">Dance 4 (↑0.5, ↓1.2, →1.8m)</span>
-                            <span class="rc-cmd-combo mono"><span>R1 + Right</span><span class="rc-tag-short">★</span></span>
-                        </button>
-                    </div>
-                    <div style="margin-top:6px;">
-                        <button class="rc-cmd-btn danger" data-cmd="dance_estop" style="width:100%;">
-                            <span class="rc-cmd-lbl">Dance Emergency Stop</span>
-                            <span class="rc-cmd-combo mono"><span>2× START (Note VII)</span><span class="rc-tag-short">★ STOP</span></span>
-                        </button>
-                    </div>
-                </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">BrainCo Revo2 Hands</span>
+              <span class="card-sub mono" id="handPortsText">Ports: --</span>
             </div>
+            <div class="field-row">
+              <span class="pill" id="leftHandPill"><span class="dot" id="leftHandDot"></span>Left</span>
+              <span class="pill" id="rightHandPill"><span class="dot" id="rightHandDot"></span>Right</span>
+              <button class="btn inline" id="handStartSvcBtn" style="margin-left:auto;">Start Service</button>
+              <button class="btn inline danger hidden" id="handStopSvcBtn" style="margin-left:auto;">Stop Service</button>
+            </div>
+            <div class="field-row">
+              <div class="seg-group" id="handSideGroup">
+                <button class="seg-btn active" data-side="both">Both</button>
+                <button class="seg-btn" data-side="left">Left</button>
+                <button class="seg-btn" data-side="right">Right</button>
+              </div>
+              <div class="field-col">
+                <div class="field-label"><span>Speed</span><span class="mono" id="handSpeedVal">1.0</span></div>
+                <input type="range" id="handSpeedSlider" min="0.2" max="1.0" step="0.1" value="1.0">
+              </div>
+            </div>
+            <div class="btn-grid-3" id="handPresetGrid"></div>
+            <div class="field-row">
+              <button class="btn inline active" id="handAutoSendBtn">Auto-Send: ON</button>
+              <button class="btn inline" id="handSyncBtn">Sync Live</button>
+              <button class="btn inline primary" id="handApplyBtn">Apply</button>
+            </div>
+            <div id="fingerSlidersList" style="display:flex;flex-direction:column;gap:6px;"></div>
+          </div>
+        </section>
 
-            <!-- TAB 3: Virtual Joysticks & Raw RC Pad -->
-            <div class="rc-pane" data-pane="drive">
-                <div class="rc-section">
-                    <div class="rc-section-head">
-                        <span class="rc-section-title">Virtual RC Joysticks</span>
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <span class="rc-section-hint mono">Scale: <b id="stickScaleVal">50%</b></span>
-                            <input type="range" id="stickScaleSlider" min="20" max="100" step="5" value="50" style="width:82px;accent-color:#38bdf8;">
-                            <button class="cam-mini-btn" id="zeroSticksBtn">Zero</button>
-                        </div>
-                    </div>
-                    <div class="sticks-row">
-                        <div class="stick-box">
-                            <div class="stick-pad" id="leftStickPad">
-                                <div class="stick-knob" id="leftStickKnob"></div>
-                            </div>
-                            <div class="stick-meta mono">
-                                <div>Left Stick (Move)</div>
-                                <div id="leftStickReadout">lx: 0.00 · ly: 0.00</div>
-                            </div>
-                        </div>
-                        <div class="stick-box">
-                            <div class="stick-pad" id="rightStickPad">
-                                <div class="stick-knob" id="rightStickKnob"></div>
-                            </div>
-                            <div class="stick-meta mono">
-                                <div>Right Stick (Turn)</div>
-                                <div id="rightStickReadout">rx: 0.00 · ry: 0.00</div>
-                            </div>
-                        </div>
-                    </div>
-                    <div class="rc-section-hint" style="text-align:center;margin-top:4px;">
-                        Drag pads to walk/turn. Releases automatically to zero (0.6s server dead-man watchdog).
-                    </div>
-                </div>
+        <!-- TAB 3: VUI & SYS (TTS, LED, MotionSwitcher, RobotState, Raw API, Sim Faults) -->
+        <section class="tabpane" data-pane="vui">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">VUI Audio &amp; RGB LED</span>
+              <span class="card-sub mono">voice · 1001–1010</span>
+            </div>
+            <div class="field-row">
+              <input type="text" id="ttsTextInput" placeholder="Text for H2 to speak..." value="Hello, Unitree H2 ready.">
+            </div>
+            <div class="field-row">
+              <select id="ttsSpeakerSelect" style="max-width:140px;">
+                <option value="1">English (1)</option>
+                <option value="0">Chinese (0)</option>
+              </select>
+              <button class="btn inline primary" id="ttsSendBtn">Speak (1001)</button>
+              <button class="btn inline" id="ttsStopBtn">Stop (1004)</button>
+            </div>
+            <div class="field-col">
+              <div class="field-label"><span>Speaker Volume (1006)</span><span class="mono" id="vuiVolumeVal">70%</span></div>
+              <input type="range" id="vuiVolumeSlider" min="0" max="100" step="5" value="70">
+            </div>
+            <div class="field-row" id="ledPresetRow">
+              <input type="color" id="ledColorPicker" value="#38bdf8" style="width:48px;height:38px;border:0;background:none;cursor:pointer;">
+              <button class="btn inline" id="ledApplyBtn">Set LED (1010)</button>
+            </div>
+            <div class="card-sub">ASR Transcript (<span class="mono">rt/audio_msg</span>):</div>
+            <div id="asrLogBox" class="mono" style="font-size:0.72rem;color:#cbd5e1;max-height:90px;overflow-y:auto;">--</div>
+          </div>
 
-                <div class="rc-section">
-                    <div class="rc-section-head">
-                        <span class="rc-section-title">Raw RC Buttons</span>
-                        <span class="rc-section-hint">Click modifiers to latch · Hold action keys</span>
-                    </div>
-                    <div style="display:flex;flex-direction:column;gap:6px;">
-                        <div class="raw-pad-grid">
-                            <button class="raw-key-btn" data-raw-mod="L1">L1 (Latch)</button>
-                            <button class="raw-key-btn" data-raw-mod="L2">L2 (Latch)</button>
-                            <button class="raw-key-btn" data-raw-mod="R1">R1 (Latch)</button>
-                            <button class="raw-key-btn" data-raw-mod="R2">R2 (Latch)</button>
-                            <button class="raw-key-btn" data-raw-mod="SELECT">SELECT (Latch)</button>
-                            <button class="cam-mini-btn" id="rawClearBtn" style="margin-left:auto;">Release All</button>
-                        </div>
-                        <div class="raw-pad-grid">
-                            <button class="raw-key-btn" data-raw-hold="UP">Up</button>
-                            <button class="raw-key-btn" data-raw-hold="DOWN">Down</button>
-                            <button class="raw-key-btn" data-raw-hold="LEFT">Left</button>
-                            <button class="raw-key-btn" data-raw-hold="RIGHT">Right</button>
-                            <button class="raw-key-btn" data-raw-hold="A">A</button>
-                            <button class="raw-key-btn" data-raw-hold="B">B</button>
-                            <button class="raw-key-btn" data-raw-hold="X">X</button>
-                            <button class="raw-key-btn" data-raw-hold="Y">Y</button>
-                            <button class="raw-key-btn" data-raw-hold="START">START</button>
-                            <button class="raw-key-btn" data-raw-hold="F1">F1</button>
-                            <button class="raw-key-btn" data-raw-hold="F2">F2</button>
-                        </div>
-                    </div>
-                </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Motion Switcher</span>
+              <span class="card-sub mono">motion_switcher · 1001–1003</span>
             </div>
+            <div class="kv-item"><span class="kv-k">Active Mode</span><span class="kv-v" id="msModeVal">--</span></div>
+            <div class="field-row">
+              <button class="btn inline" id="msCheckBtn">Check (1001)</button>
+              <button class="btn inline primary" id="msAiBtn">Select AI (1002)</button>
+              <button class="btn inline" id="msNormalBtn">Select Normal</button>
+              <button class="btn inline danger" id="msReleaseBtn" data-confirm="true">Release Mode (1003)</button>
+            </div>
+          </div>
 
-            <!-- TAB 4: BrainCo Revo2 Hands -->
-            <div class="rc-pane" data-pane="hands">
-                <div class="rc-section">
-                    <div class="hand-status-row">
-                        <div class="hand-pill-group">
-                            <span class="pill" id="leftHandPill" style="padding:3px 9px;font-size:0.72rem;">
-                                <span class="dot" id="leftHandDot"></span>
-                                <span>L Hand</span>
-                            </span>
-                            <span class="pill" id="rightHandPill" style="padding:3px 9px;font-size:0.72rem;">
-                                <span class="dot" id="rightHandDot"></span>
-                                <span>R Hand</span>
-                            </span>
-                            <span class="card-sub mono" id="handPortsText">Ports: --</span>
-                        </div>
-                        <div style="display:flex;gap:6px;">
-                            <button class="cam-mini-btn" id="handStartSvcBtn" title="Launch /home/unitree/brainco_hand_service/bin/brainco_hand_server">Start Hand Service</button>
-                            <button class="cam-mini-btn" id="handStopSvcBtn" style="display:none;">Stop Service</button>
-                        </div>
-                    </div>
-                </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Onboard Services &amp; Firmware</span>
+              <span class="card-sub mono">robot_state · 1001–1006</span>
+            </div>
+            <div class="card-sub mono" id="pkgVersionText">Firmware: --</div>
+            <div class="table-wrap">
+              <table class="tbl">
+                <thead><tr><th>Service</th><th>Status</th><th>Action</th></tr></thead>
+                <tbody id="servicesTableBody"></tbody>
+              </table>
+            </div>
+          </div>
 
-                <div class="rc-section">
-                    <div class="rc-section-head">
-                        <div style="display:flex;align-items:center;gap:8px;">
-                            <span class="rc-section-title">Hand Presets</span>
-                            <div class="seg-group" id="handSideGroup">
-                                <button class="seg-btn active" data-side="both">Both</button>
-                                <button class="seg-btn" data-side="left">Left</button>
-                                <button class="seg-btn" data-side="right">Right</button>
-                            </div>
-                        </div>
-                        <div style="display:flex;align-items:center;gap:6px;">
-                            <span class="rc-section-hint mono">Speed: <b id="handSpeedVal">1.0</b></span>
-                            <input type="range" id="handSpeedSlider" min="0.2" max="1.0" step="0.1" value="1.0" style="width:72px;accent-color:#38bdf8;">
-                        </div>
-                    </div>
-                    <div class="rc-grid-3">
-                        <button class="rc-cmd-btn indigo" data-hand-preset="open">
-                            <span class="rc-cmd-lbl">Open</span>
-                            <span class="rc-cmd-combo mono">0 · 0 · 0 · 0 · 0 · 0</span>
-                        </button>
-                        <button class="rc-cmd-btn" data-hand-preset="relaxed">
-                            <span class="rc-cmd-lbl">Relaxed</span>
-                            <span class="rc-cmd-combo mono">Half open</span>
-                        </button>
-                        <button class="rc-cmd-btn warn" data-hand-preset="fist">
-                            <span class="rc-cmd-lbl">Fist</span>
-                            <span class="rc-cmd-combo mono">2-stage wrap</span>
-                        </button>
-                        <button class="rc-cmd-btn" data-hand-preset="pinch">
-                            <span class="rc-cmd-lbl">Pinch</span>
-                            <span class="rc-cmd-combo mono">Thumb + Index</span>
-                        </button>
-                        <button class="rc-cmd-btn" data-hand-preset="point">
-                            <span class="rc-cmd-lbl">Point</span>
-                            <span class="rc-cmd-combo mono">Index extended</span>
-                        </button>
-                        <button class="rc-cmd-btn" data-hand-preset="peace">
-                            <span class="rc-cmd-lbl">Peace (V)</span>
-                            <span class="rc-cmd-combo mono">Index + Middle</span>
-                        </button>
-                        <button class="rc-cmd-btn" data-hand-preset="thumbs_up">
-                            <span class="rc-cmd-lbl">Thumbs Up</span>
-                            <span class="rc-cmd-combo mono">Thumb open</span>
-                        </button>
-                        <button class="rc-cmd-btn" data-hand-preset="ok">
-                            <span class="rc-cmd-lbl">OK Sign</span>
-                            <span class="rc-cmd-combo mono">Thumb+Idx ring</span>
-                        </button>
-                        <button class="rc-cmd-btn" data-hand-preset="grip">
-                            <span class="rc-cmd-lbl">Handshake Grip</span>
-                            <span class="rc-cmd-combo mono">Gentle close</span>
-                        </button>
-                    </div>
-                </div>
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Expert Raw API Publisher</span>
+              <span class="card-sub mono">ID-tracked Request</span>
+            </div>
+            <div class="field-row">
+              <select id="rawSvcSelect" style="flex:1;">
+                <option value="sport">sport</option>
+                <option value="arm">arm</option>
+                <option value="voice">voice</option>
+                <option value="motion_switcher">motion_switcher</option>
+                <option value="robot_state">robot_state</option>
+              </select>
+              <input type="number" id="rawApiIdInput" class="mono" value="7001" style="max-width:110px;" aria-label="API ID">
+            </div>
+            <textarea id="rawParamInput" class="mono" rows="2" placeholder='{"data": 4}'>{}</textarea>
+            <button class="btn inline primary" id="rawSendBtn">Publish Request</button>
+            <pre id="rawReplyBox" class="mono" style="font-size:0.7rem;color:#93c5fd;white-space:pre-wrap;word-break:break-word;">No raw request sent yet.</pre>
+          </div>
 
-                <div class="rc-section">
-                    <div class="rc-section-head">
-                        <span class="rc-section-title">6-Finger Positions (0% Open → 100% Closed)</span>
-                        <div style="display:flex;gap:5px;">
-                            <button class="cam-mini-btn active" id="handAutoSendBtn" title="Send immediately as sliders move">Auto-Send: ON</button>
-                            <button class="cam-mini-btn" id="handSyncBtn" title="Copy live finger angles into sliders">Sync Live</button>
-                            <button class="cam-mini-btn" id="handApplyBtn">Apply</button>
-                        </div>
-                    </div>
-                    <div id="fingerSlidersList"></div>
-                </div>
-            </div>
-        </div>
-
-        <div class="cam-footer mono">
-            <span id="rcFooterLeft">DDS: rt/wirelesscontroller · rt/brainco/{left,right}/cmd</span>
-            <span>Drag bar · Press R to toggle</span>
-        </div>
-    </div>
-
-    <!-- Left Telemetry Column -->
-    <div class="left-col">
-        <!-- Battery / BMS -->
-        <div class="card glass">
-            <div class="card-header">
-                <span class="card-title">Battery / BMS</span>
-                <span class="card-sub mono" id="bmsCellInfo">--S</span>
-            </div>
-            <div style="display:flex;justify-content:space-between;align-items:baseline;">
-                <span class="mono" style="font-size:1.35rem;font-weight:700;" id="bmsSoc">--%</span>
-                <span class="mono c-info" style="font-size:0.88rem;" id="bmsPackV">-- V</span>
-            </div>
-            <div class="bar-track"><div class="bar-fill" id="bmsSocBar"></div></div>
-            <div class="kv-row">
-                <span class="kv-label">Current / Power</span>
-                <span class="kv-val mono" id="bmsCurrentPower">-- A · -- W</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">Cell Range (Δ)</span>
-                <span class="kv-val mono" id="bmsCellRange">-- mV</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">SOH / Cycles</span>
-                <span class="kv-val mono" id="bmsSohCycle">--% · --</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">BMS Temps</span>
-                <span class="kv-val mono" id="bmsTemps">--</span>
-            </div>
-        </div>
-
-        <!-- Thermal Summary -->
-        <div class="card glass">
-            <div class="card-header">
-                <span class="card-title">Thermal Overview</span>
-                <span class="card-sub mono" id="lastUpdate">--:--:--</span>
-            </div>
-            <div class="stat-grid">
-                <div class="stat-box">
-                    <span class="lbl">MIN</span>
-                    <span class="val mono c-info" id="minTemp">--°C</span>
-                </div>
-                <div class="stat-box">
-                    <span class="lbl">AVG</span>
-                    <span class="val mono" id="avgTemp">--°C</span>
-                </div>
-                <div class="stat-box">
-                    <span class="lbl">MAX</span>
-                    <span class="val mono" id="maxTemp">--°C</span>
-                </div>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">Hottest Motor</span>
-                <span class="kv-val" id="hottestMotor" style="font-size:0.78rem;">--</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">Mainboard</span>
-                <span class="kv-val mono" id="mbTemps">--</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">IMU (Pelvis / Torso)</span>
-                <span class="kv-val mono" id="imuTemps">-- / --</span>
-            </div>
-        </div>
-
-        <!-- Dual IMU Orientation -->
-        <div class="card glass">
-            <div class="card-header">
-                <span class="card-title">IMU Orientation (R / P / Y)</span>
-                <span class="card-sub mono">deg</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">Pelvis IMU</span>
-                <span class="kv-val mono" id="pelvisRpy">--</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">Torso IMU</span>
-                <span class="kv-val mono" id="torsoRpy">--</span>
-            </div>
-        </div>
-
-        <!-- PC2 Compute Host -->
-        <div class="card glass">
-            <div class="card-header">
-                <span class="card-title">PC2 Host</span>
-                <span class="card-sub mono" id="pc2Host">unitree-H2-pc2</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">CPU / Temp</span>
-                <span class="kv-val mono" id="pc2Cpu">--% · --°C</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">Memory</span>
-                <span class="kv-val mono" id="pc2Mem">--</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">Disk (/)</span>
-                <span class="kv-val mono" id="pc2Disk">--</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">Network</span>
-                <span class="kv-val mono" id="pc2Ips" style="font-size:0.73rem;">--</span>
-            </div>
-            <div class="kv-row">
-                <span class="kv-label">Uptime</span>
-                <span class="kv-val mono" id="pc2Uptime">--</span>
-            </div>
-        </div>
-    </div>
-
-    <!-- Bottom-Left Temperature / Color Legend -->
-    <div class="legend glass">
-        <div style="display:flex;justify-content:space-between;align-items:center;">
-            <span class="card-title" id="legendTitle">Temperature Scale</span>
-            <span class="card-sub mono" id="legendSub">Avg Motor °C</span>
-        </div>
-        <div class="gradient-bar" id="legendBar"></div>
-        <div class="gradient-labels mono" id="legendLabels">
-            <span>20°C</span>
-            <span>45°C</span>
-            <span>70°C</span>
-            <span>100°C</span>
-        </div>
-    </div>
-
-    <!-- Right Controls + Motor Inspector + 31-Motor List -->
-    <div class="right-col">
-        <div class="card glass">
-            <div class="card-header">
-                <span class="card-title">3D View Controls</span>
-                <span class="card-sub">Drag · Scroll · Click</span>
+          <div class="card hidden" id="simFaultCard">
+            <div class="card-head">
+              <span class="card-title">Simulator Fault Injection</span>
+              <span class="card-sub mono">SIM ONLY</span>
             </div>
             <div class="btn-grid">
-                <button class="ctrl-btn active" id="showPositionsBtn">Live Pose: ON</button>
-                <button class="ctrl-btn" id="autoRotateBtn">Auto Rotate: OFF</button>
-                <button class="ctrl-btn" id="wireframeBtn">Wireframe: OFF</button>
-                <button class="ctrl-btn" id="pelvisTiltBtn">Pelvis Tilt: OFF</button>
+              <button class="btn" data-fault="overheat">Overheat Knee #3 (80°C)</button>
+              <button class="btn" data-fault="motor_fault">Motor Fault #9</button>
+              <button class="btn" data-fault="low_battery">Low Battery (18%)</button>
+              <button class="btn" data-fault="critical_battery">Critical Battery (8%)</button>
+              <button class="btn" data-fault="cell_imbalance">Cell Imbalance (120mV)</button>
+              <button class="btn" data-fault="external_fsm">Sim RC -&gt; Damp (1)</button>
+              <button class="btn" data-fault="api_timeout">Inject API Timeout</button>
+              <button class="btn ok" data-fault="clear">Clear All Faults</button>
             </div>
-            <div class="select-row">
-                <span>Color Overlay</span>
-                <select id="colorModeSelect">
-                    <option value="avg">Thermal (Avg)</option>
-                    <option value="winding">Thermal (Winding)</option>
-                    <option value="surface">Thermal (Surface)</option>
-                    <option value="fault">Motor Status / Flags</option>
-                </select>
-            </div>
-            <div class="btn-grid-4">
-                <button class="ctrl-btn" id="camFrontBtn">Front</button>
-                <button class="ctrl-btn" id="camSideBtn">Side</button>
-                <button class="ctrl-btn" id="camBackBtn">Back</button>
-                <button class="ctrl-btn" id="resetViewBtn">Reset</button>
-            </div>
-        </div>
+          </div>
+        </section>
 
-        <!-- Selected Motor Details -->
-        <div class="card glass inspector-card" id="motorInfoPanel">
-            <div class="card-header">
-                <span class="card-title" id="motorInfoTitle" style="color:#7dd3fc;">Motor</span>
-                <button class="close-btn" id="closePanelBtn" title="Close">×</button>
+        <!-- TAB 4: MOTORS & HEALTH -->
+        <section class="tabpane" data-pane="motors">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">3D View &amp; Thermal Summary</span>
             </div>
-            <div id="motorInfoContent"></div>
-        </div>
+            <div class="kv-grid">
+              <div class="kv-item"><span class="kv-k">Min / Avg / Max</span><span class="kv-v" id="thermalSummaryVal">--</span></div>
+              <div class="kv-item"><span class="kv-k">BMS Voltage / Power</span><span class="kv-v" id="bmsSummaryVal">--</span></div>
+              <div class="kv-item"><span class="kv-k">18S Cell Δ</span><span class="kv-v" id="cellDeltaVal">--</span></div>
+              <div class="kv-item"><span class="kv-k">Mainboard Max</span><span class="kv-v" id="mbTempVal">--</span></div>
+              <div class="kv-item"><span class="kv-k">PC2 CPU / RAM</span><span class="kv-v" id="pc2CpuRamVal">--</span></div>
+              <div class="kv-item"><span class="kv-k">PC2 Temp / Up</span><span class="kv-v" id="pc2TempUpVal">--</span></div>
+            </div>
+            <div class="field-row">
+              <div class="seg-group" id="colorModeGroup">
+                <button class="seg-btn active" data-cmode="avg">Avg</button>
+                <button class="seg-btn" data-cmode="surface">Surf</button>
+                <button class="seg-btn" data-cmode="winding">Wind</button>
+                <button class="seg-btn" data-cmode="fault">Fault</button>
+              </div>
+              <button class="btn inline active" id="togglePoseBtn">Pose: ON</button>
+              <button class="btn inline active" id="toggleTiltBtn">Tilt: ON</button>
+              <button class="btn inline" id="toggleWireBtn">Wire</button>
+              <button class="btn inline" id="toggleAutoRotBtn">Spin</button>
+            </div>
+          </div>
 
-        <!-- All 31 Motors List -->
-        <div class="card glass motors-card">
-            <div class="card-header">
-                <span class="card-title">Joint Motors</span>
-                <span class="card-sub mono" id="motorCountLabel">0 / 31</span>
+          <div class="card hidden" id="motorInspectorCard">
+            <div class="card-head">
+              <span class="card-title" id="motorInfoTitle" style="color:#7dd3fc;">Selected Motor</span>
             </div>
-            <div class="group-tabs" id="groupTabs">
-                <button class="gtab active" data-group="all">All</button>
-                <button class="gtab" data-group="left_leg">L Leg</button>
-                <button class="gtab" data-group="right_leg">R Leg</button>
-                <button class="gtab" data-group="waist">Waist</button>
-                <button class="gtab" data-group="left_arm">L Arm</button>
-                <button class="gtab" data-group="right_arm">R Arm</button>
-                <button class="gtab" data-group="head">Head</button>
-                <button class="gtab" data-group="faults">Flags</button>
+            <div class="kv-grid" id="motorInfoGrid"></div>
+          </div>
+
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">31-DoF Joint Motors</span>
+              <span class="card-sub mono" id="motorCountLabel">0 / 31</span>
+            </div>
+            <div class="field-row" id="motorFilterRow">
+              <button class="mini-chip active" data-mgroup="all">All</button>
+              <button class="mini-chip" data-mgroup="left_leg">L Leg</button>
+              <button class="mini-chip" data-mgroup="right_leg">R Leg</button>
+              <button class="mini-chip" data-mgroup="waist">Waist</button>
+              <button class="mini-chip" data-mgroup="left_arm">L Arm</button>
+              <button class="mini-chip" data-mgroup="right_arm">R Arm</button>
+              <button class="mini-chip" data-mgroup="head">Head</button>
+              <button class="mini-chip" data-mgroup="faults">Faults</button>
             </div>
             <div class="motor-list" id="motorList"></div>
-        </div>
+          </div>
+        </section>
+
+        <!-- TAB 5: TOPICS (Live Hz Monitor) -->
+        <section class="tabpane" data-pane="topics">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Live DDS / ROS 2 Topics</span>
+              <button class="mini-chip" id="refreshTopicsBtn">Refresh</button>
+            </div>
+            <input type="search" id="topicFilterInput" placeholder="Filter topics (e.g. sport, lowstate, bms)...">
+            <div class="table-wrap">
+              <table class="tbl">
+                <thead><tr><th>Topic</th><th>Role / Type</th><th>Hz</th><th>Status</th></tr></thead>
+                <tbody id="topicsTableBody"></tbody>
+              </table>
+            </div>
+          </div>
+        </section>
+
+        <!-- TAB 6: LOG (Events & ID-tracked RPC History) -->
+        <section class="tabpane" data-pane="log">
+          <div class="card">
+            <div class="card-head">
+              <span class="card-title">Event &amp; RPC Audit Log</span>
+              <div class="seg-group" id="logFilterGroup">
+                <button class="seg-btn active" data-lfilter="all">All</button>
+                <button class="seg-btn" data-lfilter="warn">Warn/Err</button>
+                <button class="seg-btn" data-lfilter="rpc">RPC</button>
+              </div>
+            </div>
+            <div class="log-list" id="eventLogList"></div>
+          </div>
+        </section>
+      </div>
+    </aside>
+  </main>
+
+  <!-- Floating Camera Popup -->
+  <div class="popup" id="cameraPopup" role="dialog" aria-label="H2 Head Camera Feed" style="top:76px;left:18px;">
+    <div class="popup-head" id="cameraDragHandle">
+      <div style="display:flex;align-items:center;gap:8px;">
+        <span class="dot ok" id="camLiveDot"></span>
+        <strong>H2 Head Camera</strong>
+        <span class="mono card-sub" id="camMetaText">--</span>
+      </div>
+      <button class="close-btn" id="camCloseBtn" aria-label="Close Camera">×</button>
     </div>
-
-    <script>
-        // --- Three.js Scene & URDF State ---
-        let scene, camera, renderer, controls;
-        let robotRoot, robotTiltGroup;
-        let linkMeshes = {};
-        let linkObjects = {};
-        let jointData = {};
-        let motorToJoint = {};
-        let motorMapping = { motor_names: {}, motor_to_mesh: {}, motor_groups: [] };
-
-        let latestPayload = null;
-        let motorMapById = {};
-        let selectedMotorId = null;
-        let selectedMesh = null;
-        let hoveredMesh = null;
-
-        let autoRotate = false;
-        let wireframeMode = false;
-        let showPositions = true;
-        let followPelvisTilt = false;
-        let colorMode = 'avg'; // avg | winding | surface | fault
-        let activeGroupFilter = 'all';
-
-        const TEMP_MIN = 20;
-        const TEMP_MAX = 100;
-        const H2_STAND_Y = 1.04;
-
-        const socket = io({ transports: ['websocket', 'polling'] });
-
-        // --- Color Mapping ---
-        function getTemperatureColor(temp) {
-            const norm = Math.max(0, Math.min(1, (temp - TEMP_MIN) / (TEMP_MAX - TEMP_MIN)));
-            let r, g, b;
-            if (norm < 0.2) {
-                const t = norm / 0.2;
-                r = 59 + (6 - 59) * t;
-                g = 130 + (182 - 130) * t;
-                b = 246 + (212 - 246) * t;
-            } else if (norm < 0.4) {
-                const t = (norm - 0.2) / 0.2;
-                r = 6 + (16 - 6) * t;
-                g = 182 + (185 - 182) * t;
-                b = 212 + (129 - 212) * t;
-            } else if (norm < 0.6) {
-                const t = (norm - 0.4) / 0.2;
-                r = 16 + (251 - 16) * t;
-                g = 185 + (191 - 185) * t;
-                b = 129 + (36 - 129) * t;
-            } else if (norm < 0.8) {
-                const t = (norm - 0.6) / 0.2;
-                r = 251 + (249 - 251) * t;
-                g = 191 + (115 - 191) * t;
-                b = 36 + (22 - 36) * t;
-            } else {
-                const t = (norm - 0.8) / 0.2;
-                r = 249 + (239 - 249) * t;
-                g = 115 + (68 - 115) * t;
-                b = 22 + (68 - 22) * t;
-            }
-            return new THREE.Color(r / 255, g / 255, b / 255);
-        }
-
-        function getMotorTempValue(motor) {
-            if (!motor) return 25;
-            if (colorMode === 'winding') return motor.winding ?? motor.temp2 ?? motor.avg ?? 25;
-            if (colorMode === 'surface') return motor.surface ?? motor.temp1 ?? motor.avg ?? 25;
-            return motor.avg ?? 25;
-        }
-
-        function getMotorVisualColor(motor) {
-            if (!motor) return new THREE.Color(0x64748b);
-            if (colorMode === 'fault') {
-                if (motor.motorstate && motor.motorstate !== 0) {
-                    return new THREE.Color(0xf59e0b);
-                }
-                return new THREE.Color(0x10b981);
-            }
-            return getTemperatureColor(getMotorTempValue(motor));
-        }
-
-        function tempCssClass(val) {
-            if (val >= 65) return 'c-err';
-            if (val >= 45) return 'c-warn';
-            return 'c-ok';
-        }
-
-        function applyMeshMaterial(mesh, state) {
-            if (!mesh || !mesh.userData.motorData) return;
-            const motor = mesh.userData.motorData;
-            const baseColor = getMotorVisualColor(motor);
-            const tempVal = getMotorTempValue(motor);
-            const baseEmissive = colorMode === 'fault'
-                ? (motor.motorstate ? 0.45 : 0.18)
-                : (0.16 + Math.max(0, Math.min(1, (tempVal - TEMP_MIN) / (TEMP_MAX - TEMP_MIN))) * 0.34);
-
-            if (state === 'selected') {
-                const bright = baseColor.clone().lerp(new THREE.Color(1, 1, 1), 0.45);
-                mesh.material.color.copy(bright);
-                mesh.material.emissive.copy(bright);
-                mesh.material.emissiveIntensity = 0.65;
-            } else if (state === 'hover') {
-                mesh.material.color.copy(baseColor);
-                mesh.material.emissive.copy(baseColor);
-                mesh.material.emissiveIntensity = 0.52;
-            } else {
-                mesh.material.color.copy(baseColor);
-                mesh.material.emissive.copy(baseColor);
-                mesh.material.emissiveIntensity = baseEmissive;
-            }
-        }
-
-        // --- URDF Parser (supports visual origins + all link types) ---
-        function parseVec3(str, fallback) {
-            if (!str) return fallback;
-            const parts = str.trim().split(/\s+/).map(parseFloat);
-            return parts.length === 3 && parts.every(n => !Number.isNaN(n)) ? parts : fallback;
-        }
-
-        function parseURDF(urdfText) {
-            const parser = new DOMParser();
-            const xmlDoc = parser.parseFromString(urdfText, 'text/xml');
-            const links = {};
-            const joints = {};
-
-            const linkEls = xmlDoc.getElementsByTagName('link');
-            for (let i = 0; i < linkEls.length; i++) {
-                const el = linkEls[i];
-                const name = el.getAttribute('name');
-                const entry = { name, visual: null, visualXyz: [0, 0, 0], visualRpy: [0, 0, 0] };
-                const visual = el.getElementsByTagName('visual')[0];
-                if (visual) {
-                    const vOrig = visual.getElementsByTagName('origin')[0];
-                    if (vOrig) {
-                        entry.visualXyz = parseVec3(vOrig.getAttribute('xyz'), [0, 0, 0]);
-                        entry.visualRpy = parseVec3(vOrig.getAttribute('rpy'), [0, 0, 0]);
-                    }
-                    const geom = visual.getElementsByTagName('geometry')[0];
-                    if (geom) {
-                        const mesh = geom.getElementsByTagName('mesh')[0];
-                        if (mesh) entry.visual = mesh.getAttribute('filename');
-                    }
-                }
-                links[name] = entry;
-            }
-
-            const jointEls = xmlDoc.getElementsByTagName('joint');
-            for (let i = 0; i < jointEls.length; i++) {
-                const el = jointEls[i];
-                const name = el.getAttribute('name');
-                const type = el.getAttribute('type');
-                const parent = el.getElementsByTagName('parent')[0].getAttribute('link');
-                const child = el.getElementsByTagName('child')[0].getAttribute('link');
-                const orig = el.getElementsByTagName('origin')[0];
-                const xyz = orig ? parseVec3(orig.getAttribute('xyz'), [0, 0, 0]) : [0, 0, 0];
-                const rpy = orig ? parseVec3(orig.getAttribute('rpy'), [0, 0, 0]) : [0, 0, 0];
-                const axisEl = el.getElementsByTagName('axis')[0];
-                const axis = axisEl ? parseVec3(axisEl.getAttribute('xyz'), [0, 0, 1]) : [0, 0, 1];
-                const limEl = el.getElementsByTagName('limit')[0];
-                const limit = limEl ? {
-                    lower: parseFloat(limEl.getAttribute('lower')),
-                    upper: parseFloat(limEl.getAttribute('upper')),
-                    effort: parseFloat(limEl.getAttribute('effort')),
-                } : null;
-
-                joints[name] = { name, type, parent, child, xyz, rpy, axis, limit };
-            }
-
-            return { links, joints };
-        }
-
-        // --- Three.js Scene ---
-        function initScene() {
-            scene = new THREE.Scene();
-            scene.background = new THREE.Color(0x0b0e17);
-            scene.fog = new THREE.Fog(0x0b0e17, 9, 28);
-
-            camera = new THREE.PerspectiveCamera(42, window.innerWidth / window.innerHeight, 0.05, 100);
-            camera.position.set(0, 1.32, 3.25);
-
-            renderer = new THREE.WebGLRenderer({ antialias: true });
-            renderer.setSize(window.innerWidth, window.innerHeight);
-            renderer.setPixelRatio(Math.min(window.devicePixelRatio, 2));
-            renderer.shadowMap.enabled = true;
-            renderer.shadowMap.type = THREE.PCFSoftShadowMap;
-            document.getElementById('canvas-container').appendChild(renderer.domElement);
-
-            controls = new THREE.OrbitControls(camera, renderer.domElement);
-            controls.enableDamping = true;
-            controls.dampingFactor = 0.06;
-            controls.autoRotate = autoRotate;
-            controls.autoRotateSpeed = 1.0;
-            controls.target.set(0, 0.94, 0);
-            controls.minDistance = 0.9;
-            controls.maxDistance = 8.0;
-            controls.update();
-
-            scene.add(new THREE.AmbientLight(0xdbeafe, 0.55));
-
-            const keyLight = new THREE.DirectionalLight(0xffffff, 0.85);
-            keyLight.position.set(4, 9, 5);
-            keyLight.castShadow = true;
-            keyLight.shadow.mapSize.width = 1024;
-            keyLight.shadow.mapSize.height = 1024;
-            scene.add(keyLight);
-
-            const rimLight = new THREE.DirectionalLight(0x7dd3fc, 0.42);
-            rimLight.position.set(-5, 4, -5);
-            scene.add(rimLight);
-
-            const fillLight = new THREE.DirectionalLight(0x818cf8, 0.25);
-            fillLight.position.set(0, 2, -6);
-            scene.add(fillLight);
-
-            const grid = new THREE.GridHelper(8, 16, 0x38bdf8, 0x1e293b);
-            grid.position.y = 0;
-            scene.add(grid);
-
-            const floorGeo = new THREE.CircleGeometry(3.8, 48);
-            const floorMat = new THREE.MeshPhongMaterial({
-                color: 0x0f172a,
-                transparent: true,
-                opacity: 0.55,
-                depthWrite: false
-            });
-            const floor = new THREE.Mesh(floorGeo, floorMat);
-            floor.rotation.x = -Math.PI / 2;
-            floor.position.y = -0.002;
-            floor.receiveShadow = true;
-            scene.add(floor);
-
-            robotRoot = new THREE.Group();
-            robotRoot.name = 'robot_root';
-            robotRoot.position.y = H2_STAND_Y;
-            scene.add(robotRoot);
-
-            robotTiltGroup = new THREE.Group();
-            robotTiltGroup.name = 'robot_tilt_group';
-            // Map URDF (+X front, +Y left, +Z up) -> Three.js (+Z front, +X right, +Y up)
-            robotTiltGroup.rotation.set(-Math.PI / 2, 0, -Math.PI / 2);
-            robotRoot.add(robotTiltGroup);
-
-            window.addEventListener('resize', () => {
-                camera.aspect = window.innerWidth / window.innerHeight;
-                camera.updateProjectionMatrix();
-                renderer.setSize(window.innerWidth, window.innerHeight);
-            });
-        }
-
-        async function loadRobotModel() {
-            const prog = document.getElementById('loadingProgress');
-            prog.textContent = 'Fetching H2.urdf...';
-
-            const [urdfText, mapping] = await Promise.all([
-                fetch('/api/urdf').then(r => r.text()),
-                fetch('/api/motor_mapping').then(r => r.json())
-            ]);
-            motorMapping = mapping;
-            const { links, joints } = parseURDF(urdfText);
-
-            // Create groups for EVERY link (even non-visual links)
-            for (const linkName in links) {
-                const grp = new THREE.Group();
-                grp.name = linkName;
-                linkObjects[linkName] = grp;
-            }
-
-            // Load STL visual meshes in parallel batches
-            const loader = new THREE.STLLoader();
-            const visualNames = Object.keys(links).filter(n => links[n].visual);
-            let loaded = 0;
-
-            await Promise.all(visualNames.map(async linkName => {
-                const link = links[linkName];
-                const meshPath = link.visual.replace(/^meshes\//, '/assets/h2/meshes/');
-                try {
-                    const geometry = await new Promise((resolve, reject) => {
-                        loader.load(meshPath, resolve, undefined, reject);
-                    });
-                    geometry.computeVertexNormals();
-
-                    const isStructural = !Object.values(motorMapping.motor_to_mesh || {}).includes(linkName);
-                    const material = new THREE.MeshPhongMaterial({
-                        color: isStructural ? 0x475569 : 0x64748b,
-                        specular: 0x222233,
-                        shininess: 35,
-                        emissive: 0x000000,
-                        emissiveIntensity: 0.2
-                    });
-
-                    const mesh = new THREE.Mesh(geometry, material);
-                    mesh.castShadow = true;
-                    mesh.receiveShadow = true;
-                    mesh.name = linkName;
-
-                    // Apply URDF <visual><origin> offset (crucial for H2 wrists!)
-                    mesh.position.set(link.visualXyz[0], link.visualXyz[1], link.visualXyz[2]);
-                    mesh.rotation.set(link.visualRpy[0], link.visualRpy[1], link.visualRpy[2], 'ZYX');
-
-                    linkObjects[linkName].add(mesh);
-                    linkMeshes[linkName] = mesh;
-                } catch (err) {
-                    console.warn(`Failed to load STL for ${linkName}:`, err);
-                } finally {
-                    loaded++;
-                    prog.textContent = `Loading meshes... ${Math.round((loaded / visualNames.length) * 100)}% (${loaded}/${visualNames.length})`;
-                }
-            }));
-
-            // Attach pelvis root
-            if (linkObjects['pelvis']) {
-                robotTiltGroup.add(linkObjects['pelvis']);
-            }
-
-            // Assemble kinematic tree with URDF ZYX Euler convention
-            for (const jointName in joints) {
-                const joint = joints[jointName];
-                const parentObj = linkObjects[joint.parent];
-                const childObj = linkObjects[joint.child];
-                if (!parentObj || !childObj) continue;
-
-                const pivot = new THREE.Group();
-                pivot.name = `${jointName}_pivot`;
-                pivot.position.set(joint.xyz[0], joint.xyz[1], joint.xyz[2]);
-
-                const origEuler = new THREE.Euler(joint.rpy[0], joint.rpy[1], joint.rpy[2], 'ZYX');
-                const origQuat = new THREE.Quaternion().setFromEuler(origEuler);
-                pivot.quaternion.copy(origQuat);
-
-                pivot.userData.originalQuaternion = origQuat.clone();
-                pivot.userData.axis = new THREE.Vector3(joint.axis[0], joint.axis[1], joint.axis[2]).normalize();
-                pivot.userData.jointType = joint.type;
-                pivot.userData.childLink = joint.child;
-
-                jointData[jointName] = {
-                    pivot,
-                    axis: pivot.userData.axis,
-                    type: joint.type,
-                    childLink: joint.child,
-                    limit: joint.limit
-                };
-
-                parentObj.add(pivot);
-                childObj.position.set(0, 0, 0);
-                childObj.rotation.set(0, 0, 0);
-                pivot.add(childObj);
-            }
-
-            // Map motor_id -> URDF joint name
-            const motorToMesh = motorMapping.motor_to_mesh || {};
-            for (const motorId in motorToMesh) {
-                const linkName = motorToMesh[motorId];
-                for (const jointName in jointData) {
-                    if (jointData[jointName].childLink === linkName) {
-                        motorToJoint[motorId] = jointName;
-                        break;
-                    }
-                }
-            }
-
-            document.getElementById('loadingScreen').classList.add('hidden');
-        }
-
-        // --- Joint Pose Updates ---
-        const _tmpQuat = new THREE.Quaternion();
-        function updateMotorPositions(positions) {
-            if (!positions || !positions.length || !showPositions) return;
-
-            for (let i = 0; i < positions.length; i++) {
-                const p = positions[i];
-                const jointName = motorToJoint[p.motor_id];
-                const joint = jointName ? jointData[jointName] : null;
-                if (!joint) continue;
-                if (joint.type === 'revolute' || joint.type === 'continuous') {
-                    _tmpQuat.setFromAxisAngle(joint.axis, p.position);
-                    joint.pivot.quaternion.copy(joint.pivot.userData.originalQuaternion).multiply(_tmpQuat);
-                }
-            }
-        }
-
-        function resetAllJointPositions() {
-            for (const jointName in jointData) {
-                const pivot = jointData[jointName].pivot;
-                if (pivot && pivot.userData.originalQuaternion) {
-                    pivot.quaternion.copy(pivot.userData.originalQuaternion);
-                }
-            }
-        }
-
-        function updatePelvisTilt(pelvisImu) {
-            if (!robotRoot) return;
-            if (!followPelvisTilt || !pelvisImu || !pelvisImu.rpy) {
-                robotRoot.rotation.set(0, 0, 0);
-                return;
-            }
-            const [roll, pitch] = pelvisImu.rpy;
-            // URDF roll (about +X front -> Three +Z), URDF pitch (about +Y left -> Three +X)
-            robotRoot.rotation.set(pitch, 0, roll);
-        }
-
-        // --- Telemetry UI Updates ---
-        function formatUptime(sec) {
-            if (sec == null) return '--';
-            const d = Math.floor(sec / 86400);
-            const h = Math.floor((sec % 86400) / 3600);
-            const m = Math.floor((sec % 3600) / 60);
-            return d > 0 ? `${d}d ${h}h ${m}m` : `${h}h ${m}m`;
-        }
-
-        function refreshAllMeshColors() {
-            Object.values(linkMeshes).forEach(mesh => {
-                if (!mesh.userData.motorData) return;
-                if (mesh === selectedMesh) applyMeshMaterial(mesh, 'selected');
-                else if (mesh === hoveredMesh) applyMeshMaterial(mesh, 'hover');
-                else applyMeshMaterial(mesh, 'normal');
-            });
-        }
-
-        function renderMotorList() {
-            const container = document.getElementById('motorList');
-            const motors = (latestPayload && latestPayload.temperatures) ? latestPayload.temperatures : [];
-            if (!motors.length) return;
-
-            let allowedIds = null;
-            if (activeGroupFilter !== 'all' && activeGroupFilter !== 'faults') {
-                const grp = (motorMapping.motor_groups || []).find(g => g.id === activeGroupFilter);
-                if (grp) allowedIds = new Set(grp.motors);
-            }
-
-            const filtered = motors.filter(m => {
-                if (activeGroupFilter === 'faults') return m.motorstate && m.motorstate !== 0;
-                if (allowedIds) return allowedIds.has(m.motor_id);
-                return true;
-            });
-
-            document.getElementById('motorCountLabel').textContent = `${filtered.length} / ${motors.length}`;
-
-            if (!filtered.length) {
-                container.innerHTML = `<div style="text-align:center;color:var(--muted);font-size:0.78rem;padding:16px 0;">No motors in this filter</div>`;
-                return;
-            }
-
-            let html = '';
-            for (const m of filtered) {
-                const tVal = getMotorTempValue(m);
-                const tCls = tempCssClass(tVal);
-                const deg = m.position !== undefined ? (m.position * 180 / Math.PI).toFixed(1) + '°' : '--';
-                const isSel = selectedMotorId === m.motor_id ? ' selected' : '';
-                const isFault = m.motorstate && m.motorstate !== 0 ? ' fault' : '';
-                html += `
-                    <div class="motor-row${isSel}${isFault}" data-motor-id="${m.motor_id}">
-                        <span class="m-id mono">#${String(m.motor_id).padStart(2, '0')}</span>
-                        <span class="m-name" title="${m.motor_name}">${m.motor_name}</span>
-                        <span class="m-temp mono ${tCls}">${Number(tVal).toFixed(0)}°C</span>
-                        <span class="m-ang mono">${deg}</span>
-                    </div>`;
-            }
-            container.innerHTML = html;
-        }
-
-        function renderSelectedMotorInspector() {
-            if (selectedMotorId === null) return;
-            const motor = motorMapById[selectedMotorId];
-            if (!motor) return;
-
-            const panel = document.getElementById('motorInfoPanel');
-            document.getElementById('motorInfoTitle').textContent = `#${motor.motor_id} ${motor.motor_name}`;
-
-            const posDeg = motor.position !== undefined ? (motor.position * 180 / Math.PI).toFixed(1) : '--';
-            const posRad = motor.position !== undefined ? motor.position.toFixed(3) : '--';
-            const velDeg = motor.velocity !== undefined ? (motor.velocity * 180 / Math.PI).toFixed(1) : '--';
-            const torque = motor.torque !== undefined ? motor.torque.toFixed(2) : '--';
-            const vol = motor.voltage !== undefined ? motor.voltage.toFixed(1) + ' V' : '--';
-            const faultTxt = motor.motorstate ? `FLAG (${motor.motorstate_hex})` : 'Nominal (0x0)';
-            const faultCls = motor.motorstate ? 'c-warn' : 'c-ok';
-
-            document.getElementById('motorInfoContent').innerHTML = `
-                <div class="kv-row">
-                    <span class="kv-label">Angle</span>
-                    <span class="kv-val mono">${posDeg}° (${posRad} rad)</span>
-                </div>
-                <div class="kv-row">
-                    <span class="kv-label">Velocity / Torque</span>
-                    <span class="kv-val mono">${velDeg}°/s · ${torque} Nm</span>
-                </div>
-                <div class="kv-row">
-                    <span class="kv-label">Temp (Surf / Wind / Avg)</span>
-                    <span class="kv-val mono">
-                        <span class="${tempCssClass(motor.surface)}">${motor.surface}°</span> /
-                        <span class="${tempCssClass(motor.winding)}">${motor.winding}°</span> /
-                        <span class="${tempCssClass(motor.avg)}">${Number(motor.avg).toFixed(1)}°C</span>
-                    </span>
-                </div>
-                <div class="kv-row">
-                    <span class="kv-label">Bus Voltage / Mode</span>
-                    <span class="kv-val mono">${vol} · M${motor.mode ?? '-'}</span>
-                </div>
-                <div class="kv-row">
-                    <span class="kv-label">Motor State</span>
-                    <span class="kv-val mono ${faultCls}">${faultTxt}</span>
-                </div>
-                <div class="kv-row">
-                    <span class="kv-label">URDF Link</span>
-                    <span class="kv-val mono" style="font-size:0.72rem;">${motor.mesh_name}</span>
-                </div>
-            `;
-            panel.classList.add('visible');
-        }
-
-        function updateStatusPanels(payload) {
-            const st = payload.status || {};
-
-            // Header interface & DDS pill
-            if (st.interface) {
-                document.getElementById('ifaceBadge').textContent = st.simulate ? 'SIM' : st.interface;
-            }
-            const ddsPill = document.getElementById('ddsPill');
-            const ddsDot = document.getElementById('ddsDot');
-            const ddsText = document.getElementById('ddsText');
-            if (st.simulate) {
-                ddsPill.className = 'pill warn';
-                ddsDot.className = 'dot warn';
-                ddsText.textContent = `SIM · ${(st.dds_hz || 12).toFixed(0)} Hz`;
-            } else if (st.dds_connected) {
-                ddsPill.className = 'pill ok';
-                ddsDot.className = 'dot ok';
-                ddsText.textContent = `DDS LIVE · ${(st.dds_hz || 0).toFixed(0)} Hz`;
-            } else {
-                ddsPill.className = 'pill err';
-                ddsDot.className = 'dot';
-                ddsText.textContent = 'DDS Waiting...';
-            }
-
-            // Motion Mode / FSM
-            const mm = st.motion_mode || {};
-            const modeStr = mm.fsm_name && mm.fsm_id !== null && mm.fsm_id !== undefined
-                ? `${mm.fsm_name} (${mm.fsm_id})`
-                : (mm.name || '--');
-            document.getElementById('modeText').textContent = modeStr;
-
-            // BMS
-            const bms = st.bms;
-            if (bms) {
-                const soc = bms.soc;
-                document.getElementById('bmsSoc').textContent = `${soc}%`;
-                document.getElementById('bmsPackV').textContent = `${bms.voltage_v.toFixed(2)} V`;
-                document.getElementById('bmsCellInfo').textContent = bms.cell_count ? `${bms.cell_count}S Pack` : 'BMS';
-                document.getElementById('bmsCurrentPower').textContent = `${bms.current_a.toFixed(2)} A · ${bms.power_w.toFixed(0)} W`;
-                document.getElementById('bmsCellRange').textContent = `${bms.cell_min_mv}–${bms.cell_max_mv} mV (Δ${bms.cell_delta_mv})`;
-                document.getElementById('bmsSohCycle').textContent = `${bms.soh}% · ${bms.cycle} cyc`;
-                document.getElementById('bmsTemps').textContent = (bms.temperatures || []).map(t => `${t}°`).join(' ') || '--';
-
-                const bar = document.getElementById('bmsSocBar');
-                bar.style.width = `${Math.max(0, Math.min(100, soc))}%`;
-                bar.className = 'bar-fill' + (soc <= 20 ? ' err' : soc <= 35 ? ' warn' : '');
-
-                const batPill = document.getElementById('batPill');
-                batPill.className = 'pill ' + (soc <= 20 ? 'err' : soc <= 35 ? 'warn' : 'ok');
-                document.getElementById('batHeaderText').textContent = `${soc}% · ${bms.voltage_v.toFixed(1)}V`;
-            }
-
-            // Mainboard
-            if (st.mainboard && st.mainboard.temperatures) {
-                document.getElementById('mbTemps').textContent = st.mainboard.temperatures.map(t => `${t}°C`).join(' · ');
-            }
-
-            // IMUs
-            const pImu = st.imu_pelvis;
-            const tImu = st.imu_torso;
-            const pT = pImu ? `${pImu.temperature}°C` : '--';
-            const tT = tImu ? `${tImu.temperature}°C` : '--';
-            document.getElementById('imuTemps').textContent = `${pT} / ${tT}`;
-            if (pImu && pImu.rpy_deg) {
-                document.getElementById('pelvisRpy').textContent = pImu.rpy_deg.map(v => `${v >= 0 ? '+' : ''}${v.toFixed(1)}°`).join(' ');
-            }
-            if (tImu && tImu.rpy_deg) {
-                document.getElementById('torsoRpy').textContent = tImu.rpy_deg.map(v => `${v >= 0 ? '+' : ''}${v.toFixed(1)}°`).join(' ');
-            }
-            updatePelvisTilt(pImu);
-
-            // PC2 Host
-            const pc2 = st.pc2;
-            if (pc2) {
-                document.getElementById('pc2Host').textContent = pc2.hostname || 'PC2';
-                const cpuT = pc2.cpu_temp_c != null ? `${pc2.cpu_temp_c.toFixed(0)}°C` : '--';
-                const cpuP = pc2.cpu_percent != null ? `${pc2.cpu_percent.toFixed(0)}%` : '--';
-                document.getElementById('pc2Cpu').textContent = `${cpuP} · ${cpuT}`;
-                if (pc2.memory_used_gb != null) {
-                    document.getElementById('pc2Mem').textContent = `${pc2.memory_used_gb}/${pc2.memory_total_gb} GB (${pc2.memory_percent}%)`;
-                }
-                if (pc2.disk_percent != null) {
-                    document.getElementById('pc2Disk').textContent = `${pc2.disk_percent}% (${pc2.disk_free_gb} GB free)`;
-                }
-                const ips = pc2.ips ? Object.entries(pc2.ips).map(([k, v]) => `${k}:${v}`).join(' ') : '--';
-                document.getElementById('pc2Ips').textContent = ips || '--';
-                document.getElementById('pc2Uptime').textContent = formatUptime(pc2.uptime_sec);
-            }
-
-            // Remote Control & BrainCo Hands live telemetry
-            if (typeof updateRemoteAndHandsUI === 'function') {
-                updateRemoteAndHandsUI(st);
-            }
-        }
-
-        function handleTelemetryPayload(payload) {
-            latestPayload = payload;
-            updateStatusPanels(payload);
-
-            const temps = payload.temperatures || [];
-            if (temps.length > 0) {
-                motorMapById = {};
-                let sum = 0, minT = Infinity, maxT = -Infinity, hottest = null, faultCount = 0;
-
-                for (const m of temps) {
-                    motorMapById[m.motor_id] = m;
-                    const tv = getMotorTempValue(m);
-                    sum += tv;
-                    if (tv < minT) minT = tv;
-                    if (tv > maxT) { maxT = tv; hottest = m; }
-                    if (m.motorstate && m.motorstate !== 0) faultCount++;
-
-                    const mesh = m.mesh_name ? linkMeshes[m.mesh_name] : null;
-                    if (mesh) {
-                        mesh.userData.motorData = m;
-                        if (mesh === selectedMesh) applyMeshMaterial(mesh, 'selected');
-                        else if (mesh === hoveredMesh) applyMeshMaterial(mesh, 'hover');
-                        else applyMeshMaterial(mesh, 'normal');
-                    }
-                }
-
-                const avgT = sum / temps.length;
-                document.getElementById('minTemp').textContent = `${minT.toFixed(1)}°C`;
-                const avgEl = document.getElementById('avgTemp');
-                avgEl.textContent = `${avgT.toFixed(1)}°C`;
-                avgEl.className = `val mono ${tempCssClass(avgT)}`;
-                const maxEl = document.getElementById('maxTemp');
-                maxEl.textContent = `${maxT.toFixed(1)}°C`;
-                maxEl.className = `val mono ${tempCssClass(maxT)}`;
-
-                if (hottest) {
-                    document.getElementById('hottestMotor').textContent = `#${hottest.motor_id} ${hottest.motor_name} (${maxT.toFixed(0)}°C)`;
-                }
-                document.getElementById('lastUpdate').textContent = new Date().toLocaleTimeString();
-
-                const faultPill = document.getElementById('faultPill');
-                const faultText = document.getElementById('faultHeaderText');
-                if (faultCount > 0) {
-                    faultPill.className = 'pill warn';
-                    faultText.textContent = `${faultCount} Motor Flag${faultCount > 1 ? 's' : ''}`;
-                } else {
-                    faultPill.className = 'pill ok';
-                    faultText.textContent = `31 Motors OK`;
-                }
-
-                renderMotorList();
-                renderSelectedMotorInspector();
-            }
-
-            if (payload.positions && payload.positions.length > 0) {
-                updateMotorPositions(payload.positions);
-            }
-        }
-
-        // --- Selection & Raycasting ---
-        const raycaster = new THREE.Raycaster();
-        const mouse = new THREE.Vector2();
-
-        function selectMotorById(motorId) {
-            if (selectedMesh) {
-                const prev = selectedMesh;
-                selectedMesh = null;
-                applyMeshMaterial(prev, 'normal');
-            }
-            selectedMotorId = motorId;
-            if (motorId === null) {
-                document.getElementById('motorInfoPanel').classList.remove('visible');
-                renderMotorList();
-                return;
-            }
-            const m = motorMapById[motorId];
-            if (m && m.mesh_name && linkMeshes[m.mesh_name]) {
-                selectedMesh = linkMeshes[m.mesh_name];
-                applyMeshMaterial(selectedMesh, 'selected');
-            }
-            renderSelectedMotorInspector();
-            renderMotorList();
-        }
-
-        // Only raycast clicks directly on the 3D canvas (ignore UI panel clicks)
-        let pointerDownPos = { x: 0, y: 0 };
-        document.getElementById('canvas-container').addEventListener('pointerdown', e => {
-            pointerDownPos = { x: e.clientX, y: e.clientY };
-        });
-
-        document.getElementById('canvas-container').addEventListener('click', event => {
-            // Ignore orbit-drag releases
-            const dx = event.clientX - pointerDownPos.x;
-            const dy = event.clientY - pointerDownPos.y;
-            if (Math.hypot(dx, dy) > 5) return;
-
-            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
-            raycaster.setFromCamera(mouse, camera);
-            const hits = raycaster.intersectObjects(Object.values(linkMeshes));
-            if (hits.length > 0 && hits[0].object.userData.motorData) {
-                selectMotorById(hits[0].object.userData.motorData.motor_id);
-            } else {
-                selectMotorById(null);
-            }
-        });
-
-        document.getElementById('canvas-container').addEventListener('mousemove', event => {
-            mouse.x = (event.clientX / window.innerWidth) * 2 - 1;
-            mouse.y = -(event.clientY / window.innerHeight) * 2 + 1;
-            raycaster.setFromCamera(mouse, camera);
-            const hits = raycaster.intersectObjects(Object.values(linkMeshes));
-
-            let nextHover = null;
-            if (hits.length > 0 && hits[0].object.userData.motorData && hits[0].object !== selectedMesh) {
-                nextHover = hits[0].object;
-            }
-            if (nextHover !== hoveredMesh) {
-                if (hoveredMesh && hoveredMesh !== selectedMesh) {
-                    applyMeshMaterial(hoveredMesh, 'normal');
-                }
-                hoveredMesh = nextHover;
-                if (hoveredMesh) {
-                    applyMeshMaterial(hoveredMesh, 'hover');
-                    document.body.style.cursor = 'pointer';
-                } else {
-                    document.body.style.cursor = 'default';
-                }
-            }
-        });
-
-        // Click in 31-motor list
-        document.getElementById('motorList').addEventListener('click', e => {
-            const row = e.target.closest('.motor-row');
-            if (!row) return;
-            const id = parseInt(row.dataset.motorId, 10);
-            if (!Number.isNaN(id)) selectMotorById(id);
-        });
-
-        // Group filter tabs
-        document.getElementById('groupTabs').addEventListener('click', e => {
-            const tab = e.target.closest('.gtab');
-            if (!tab) return;
-            document.querySelectorAll('.gtab').forEach(b => b.classList.remove('active'));
-            tab.classList.add('active');
-            activeGroupFilter = tab.dataset.group;
-            renderMotorList();
-        });
-
-        document.getElementById('closePanelBtn').addEventListener('click', () => selectMotorById(null));
-
-        // --- View Controls ---
-        function setCameraPreset(x, y, z) {
-            camera.position.set(x, y, z);
-            controls.target.set(0, 0.94, 0);
-            controls.update();
-        }
-
-        document.getElementById('camFrontBtn').addEventListener('click', () => setCameraPreset(0, 1.32, 3.25));
-        document.getElementById('camSideBtn').addEventListener('click', () => setCameraPreset(3.25, 1.32, 0));
-        document.getElementById('camBackBtn').addEventListener('click', () => setCameraPreset(0, 1.32, -3.25));
-        document.getElementById('resetViewBtn').addEventListener('click', () => setCameraPreset(0, 1.32, 3.25));
-
-        document.getElementById('autoRotateBtn').addEventListener('click', function () {
-            autoRotate = !autoRotate;
-            controls.autoRotate = autoRotate;
-            this.textContent = `Auto Rotate: ${autoRotate ? 'ON' : 'OFF'}`;
-            this.classList.toggle('active', autoRotate);
-        });
-
-        document.getElementById('showPositionsBtn').addEventListener('click', function () {
-            showPositions = !showPositions;
-            this.textContent = `Live Pose: ${showPositions ? 'ON' : 'OFF'}`;
-            this.classList.toggle('active', showPositions);
-            if (!showPositions) {
-                resetAllJointPositions();
-            } else if (latestPayload && latestPayload.positions) {
-                updateMotorPositions(latestPayload.positions);
-            }
-        });
-
-        document.getElementById('wireframeBtn').addEventListener('click', function () {
-            wireframeMode = !wireframeMode;
-            Object.values(linkMeshes).forEach(m => { m.material.wireframe = wireframeMode; });
-            this.textContent = `Wireframe: ${wireframeMode ? 'ON' : 'OFF'}`;
-            this.classList.toggle('active', wireframeMode);
-        });
-
-        document.getElementById('pelvisTiltBtn').addEventListener('click', function () {
-            followPelvisTilt = !followPelvisTilt;
-            this.textContent = `Pelvis Tilt: ${followPelvisTilt ? 'ON' : 'OFF'}`;
-            this.classList.toggle('active', followPelvisTilt);
-            updatePelvisTilt(latestPayload && latestPayload.status ? latestPayload.status.imu_pelvis : null);
-        });
-
-        document.getElementById('colorModeSelect').addEventListener('change', function () {
-            colorMode = this.value;
-            const title = document.getElementById('legendTitle');
-            const sub = document.getElementById('legendSub');
-            const bar = document.getElementById('legendBar');
-            const labels = document.getElementById('legendLabels');
-
-            if (colorMode === 'fault') {
-                title.textContent = 'Motor Status Overlay';
-                sub.textContent = 'motorstate bitfield';
-                bar.style.background = 'linear-gradient(to right, #10b981 0%, #10b981 50%, #f59e0b 50%, #f59e0b 100%)';
-                labels.innerHTML = '<span class="c-ok">Nominal (0x0)</span><span class="c-warn">Flagged (!= 0)</span>';
-            } else {
-                title.textContent = 'Temperature Scale';
-                sub.textContent = colorMode === 'winding' ? 'Winding °C' : colorMode === 'surface' ? 'Surface °C' : 'Avg Motor °C';
-                bar.style.background = 'linear-gradient(to right, #3b82f6 0%, #06b6d4 20%, #10b981 40%, #fbbf24 60%, #f97316 80%, #ef4444 100%)';
-                labels.innerHTML = '<span>20°C</span><span>45°C</span><span>70°C</span><span>100°C</span>';
-            }
-            if (latestPayload) handleTelemetryPayload(latestPayload);
-            else refreshAllMeshColors();
-        });
-
-        // --- Floating Camera Pop-up ---
-        const cameraPopup = document.getElementById('cameraPopup');
-        const cameraImg = document.getElementById('cameraStreamImg');
-        const camOverlay = document.getElementById('camOverlayMsg');
-        const camOverlayText = document.getElementById('camOverlayText');
-        const camMetaText = document.getElementById('camMetaText');
-        const camLiveDot = document.getElementById('camLiveDot');
-        const camToggleBtn = document.getElementById('cameraToggleBtn');
-        const camBtnDot = document.getElementById('camBtnDot');
-        const camPauseBtn = document.getElementById('camPauseBtn');
-        const camFpsSelect = document.getElementById('camFpsSelect');
-        const camSizeBtn = document.getElementById('camSizeBtn');
-        const camFullscreenBtn = document.getElementById('camFullscreenBtn');
-
-        let cameraOpen = false;
-        let cameraPaused = false;
-        let cameraInfoTimer = null;
-
-        function startCameraStream() {
-            const fps = camFpsSelect.value || '15';
-            camOverlayText.textContent = 'Connecting to H2 videohub...';
-            camOverlay.classList.remove('hidden');
-            camLiveDot.className = 'dot warn';
-            camMetaText.textContent = 'Connecting...';
-            cameraImg.src = `/api/camera/stream?fps=${encodeURIComponent(fps)}&t=${Date.now()}`;
-        }
-
-        function stopCameraStream() {
-            // Clearing src aborts the MJPEG HTTP stream so backend stops polling videohub immediately
-            cameraImg.removeAttribute('src');
-            cameraImg.src = '';
-        }
-
-        async function pollCameraInfo() {
-            if (!cameraOpen) return;
-            try {
-                const info = await fetch('/api/camera/info').then(r => r.json());
-                if (info.simulate) {
-                    camMetaText.textContent = 'Unavailable in SIM';
-                    camOverlayText.textContent = 'Camera feed is unavailable in simulation mode.';
-                    camOverlay.classList.remove('hidden');
-                    camLiveDot.className = 'dot';
-                    return;
-                }
-                if (info.error && !cameraPaused) {
-                    camMetaText.textContent = 'Feed error';
-                    camOverlayText.textContent = info.error;
-                    camOverlay.classList.remove('hidden');
-                    camLiveDot.className = 'dot';
-                    return;
-                }
-                if (cameraPaused) {
-                    const dims = info.width && info.height ? `${info.width}×${info.height} · ` : '';
-                    camMetaText.textContent = `${dims}PAUSED`;
-                    camLiveDot.className = 'dot warn';
-                } else if (info.width && info.height) {
-                    const fpsStr = info.fps ? `${info.fps.toFixed(1)} FPS` : `${camFpsSelect.value} FPS`;
-                    const kbStr = info.size_kb ? ` · ${info.size_kb} KB` : '';
-                    camMetaText.textContent = `${info.width}×${info.height} · ${fpsStr}${kbStr}`;
-                    camLiveDot.className = 'dot ok';
-                }
-            } catch (_) {
-                // Ignore transient polling failures
-            }
-        }
-
-        function openCameraPopup() {
-            cameraOpen = true;
-            cameraPaused = false;
-            camPauseBtn.textContent = 'Pause';
-            camPauseBtn.classList.remove('active');
-            cameraPopup.classList.add('visible');
-            camToggleBtn.classList.add('active');
-            camBtnDot.style.background = '#10b981';
-            if (typeof raisePopup === 'function') raisePopup(cameraPopup);
-            startCameraStream();
-            pollCameraInfo();
-            if (cameraInfoTimer) clearInterval(cameraInfoTimer);
-            cameraInfoTimer = setInterval(pollCameraInfo, 1500);
-        }
-
-        function closeCameraPopup() {
-            cameraOpen = false;
-            cameraPaused = false;
-            cameraPopup.classList.remove('visible');
-            cameraPopup.classList.remove('fullscreen');
-            camToggleBtn.classList.remove('active');
-            camBtnDot.style.background = '#38bdf8';
-            stopCameraStream();
-            if (cameraInfoTimer) {
-                clearInterval(cameraInfoTimer);
-                cameraInfoTimer = null;
-            }
-        }
-
-        cameraImg.addEventListener('load', () => {
-            if (cameraOpen && !cameraPaused) {
-                camOverlay.classList.add('hidden');
-                camLiveDot.className = 'dot ok';
-            }
-        });
-
-        cameraImg.addEventListener('error', () => {
-            if (cameraOpen && !cameraPaused) {
-                camOverlayText.textContent = 'Camera stream unavailable (retrying or check videohub)';
-                camOverlay.classList.remove('hidden');
-                camLiveDot.className = 'dot';
-            }
-        });
-
-        camToggleBtn.addEventListener('click', () => {
-            if (cameraOpen) closeCameraPopup();
-            else openCameraPopup();
-        });
-
-        document.getElementById('camCloseBtn').addEventListener('click', closeCameraPopup);
-
-        camPauseBtn.addEventListener('click', () => {
-            if (!cameraOpen) return;
-            cameraPaused = !cameraPaused;
-            if (cameraPaused) {
-                // Capture single snapshot to hold visually while closing live MJPEG stream
-                cameraImg.src = `/api/camera/snapshot?t=${Date.now()}`;
-                camPauseBtn.textContent = 'Resume';
-                camPauseBtn.classList.add('active');
-                camLiveDot.className = 'dot warn';
-                camMetaText.textContent = 'PAUSED';
-            } else {
-                camPauseBtn.textContent = 'Pause';
-                camPauseBtn.classList.remove('active');
-                startCameraStream();
-            }
-        });
-
-        camFpsSelect.addEventListener('change', () => {
-            if (cameraOpen && !cameraPaused) {
-                startCameraStream();
-            }
-        });
-
-        document.getElementById('camSnapshotBtn').addEventListener('click', () => {
-            const a = document.createElement('a');
-            a.href = `/api/camera/snapshot?download=1&t=${Date.now()}`;
-            a.download = `h2_camera_${Date.now()}.jpg`;
-            document.body.appendChild(a);
-            a.click();
-            a.remove();
-        });
-
-        camSizeBtn.addEventListener('click', () => {
-            cameraPopup.classList.remove('fullscreen');
-            const isLarge = cameraPopup.classList.toggle('large');
-            cameraPopup.style.width = '';
-            cameraPopup.style.height = '';
-            camSizeBtn.textContent = isLarge ? 'Compact' : 'Expand';
-            camFullscreenBtn.classList.remove('active');
-        });
-
-        camFullscreenBtn.addEventListener('click', () => {
-            const isFs = cameraPopup.classList.toggle('fullscreen');
-            camFullscreenBtn.classList.toggle('active', isFs);
-            camFullscreenBtn.textContent = isFs ? 'Exit Full' : 'Full';
-        });
-
-        // Dragging support on title bar
-        (function setupCameraDrag() {
-            const handle = document.getElementById('cameraDragHandle');
-            let dragging = false;
-            let startX = 0, startY = 0, origLeft = 0, origTop = 0;
-
-            handle.addEventListener('pointerdown', (e) => {
-                if (e.target.closest('button, select')) return;
-                if (cameraPopup.classList.contains('fullscreen')) return;
-                dragging = true;
-                const rect = cameraPopup.getBoundingClientRect();
-                cameraPopup.style.left = rect.left + 'px';
-                cameraPopup.style.top = rect.top + 'px';
-                cameraPopup.style.transform = 'none';
-                startX = e.clientX;
-                startY = e.clientY;
-                origLeft = rect.left;
-                origTop = rect.top;
-                handle.setPointerCapture(e.pointerId);
-            });
-
-            handle.addEventListener('pointermove', (e) => {
-                if (!dragging) return;
-                const nextLeft = Math.max(8, Math.min(window.innerWidth - 120, origLeft + (e.clientX - startX)));
-                const nextTop = Math.max(8, Math.min(window.innerHeight - 60, origTop + (e.clientY - startY)));
-                cameraPopup.style.left = nextLeft + 'px';
-                cameraPopup.style.top = nextTop + 'px';
-            });
-
-            handle.addEventListener('pointerup', () => { dragging = false; });
-            handle.addEventListener('pointercancel', () => { dragging = false; });
-        })();
-
-        // --- Floating Remote Control & BrainCo Hands Pop-up ---
-        const remotePopup = document.getElementById('remotePopup');
-        const remoteToggleBtn = document.getElementById('remoteToggleBtn');
-        const rcBtnDot = document.getElementById('rcBtnDot');
-        const rcModeBadge = document.getElementById('rcModeBadge');
-        const rcArmBadge = document.getElementById('rcArmBadge');
-        const rcStatusText = document.getElementById('rcStatusText');
-        const rcProgressTrack = document.getElementById('rcProgressTrack');
-        const rcProgressFill = document.getElementById('rcProgressFill');
-        const rcCancelBtn = document.getElementById('rcCancelBtn');
-        const rcTransportSelect = document.getElementById('rcTransportSelect');
-        const rcLiveDot = document.getElementById('rcLiveDot');
-
-        let remoteOpen = false;
-        let topPopupZ = 320;
-        let armedCmdId = null;
-        let armedTimer = null;
-        let handSide = 'both';
-        let handAutoSend = true;
-        let handSliderDebounce = null;
-        let latestHandsStatus = null;
-        const FINGER_NAMES = ['Thumb', 'Thumb Aux', 'Index', 'Middle', 'Ring', 'Pinky'];
-        const HAND_PRESET_POS = {
-            open: [0.0, 0.0, 0.0, 0.0, 0.0, 0.0],
-            relaxed: [0.25, 0.35, 0.30, 0.35, 0.40, 0.45],
-            fist: [1.0, 1.0, 1.0, 1.0, 1.0, 1.0],
-            pinch: [0.65, 0.85, 0.72, 0.0, 0.0, 0.0],
-            point: [0.75, 0.85, 0.0, 1.0, 1.0, 1.0],
-            peace: [0.75, 0.85, 0.0, 0.0, 1.0, 1.0],
-            thumbs_up: [0.0, 0.0, 1.0, 1.0, 1.0, 1.0],
-            ok: [0.62, 0.85, 0.68, 0.0, 0.0, 0.0],
-            grip: [0.40, 0.60, 0.55, 0.60, 0.65, 0.65],
-        };
-
-        function raisePopup(el) {
-            topPopupZ += 1;
-            el.style.zIndex = topPopupZ;
-        }
-        cameraPopup.addEventListener('pointerdown', () => raisePopup(cameraPopup));
-        remotePopup.addEventListener('pointerdown', () => raisePopup(remotePopup));
-
-        function openRemotePopup() {
-            remoteOpen = true;
-            remotePopup.classList.add('visible');
-            remoteToggleBtn.classList.add('active');
-            rcBtnDot.style.background = '#10b981';
-            raisePopup(remotePopup);
-            fetch('/api/remote/status').then(r => r.json()).then(data => {
-                if (data && data.remote && data.hands) {
-                    updateRemoteAndHandsUI({
-                        remote: data.remote,
-                        hands: data.hands,
-                        motion_mode: latestPayload && latestPayload.status ? latestPayload.status.motion_mode : null,
-                        dds_connected: latestPayload && latestPayload.status ? latestPayload.status.dds_connected : false,
-                        simulate: data.remote.simulate,
-                    });
-                }
-            }).catch(() => {});
-        }
-
-        function closeRemotePopup() {
-            remoteOpen = false;
-            remotePopup.classList.remove('visible');
-            remoteToggleBtn.classList.remove('active');
-            rcBtnDot.style.background = '#818cf8';
-            resetVirtualSticks();
-            clearRawKeys();
-        }
-
-        remoteToggleBtn.addEventListener('click', () => {
-            if (remoteOpen) closeRemotePopup();
-            else openRemotePopup();
-        });
-        document.getElementById('rcCloseBtn').addEventListener('click', closeRemotePopup);
-
-        // Tabs inside Remote Control popup
-        document.getElementById('rcTabs').addEventListener('click', (e) => {
-            const tab = e.target.closest('.rc-tab');
-            if (!tab) return;
-            const target = tab.dataset.tab;
-            document.querySelectorAll('.rc-tab').forEach(b => b.classList.toggle('active', b === tab));
-            document.querySelectorAll('.rc-pane').forEach(p => p.classList.toggle('active', p.dataset.pane === target));
-        });
-
-        // Dragging support for Remote Control popup
-        (function setupRemoteDrag() {
-            const handle = document.getElementById('remoteDragHandle');
-            let dragging = false;
-            let startX = 0, startY = 0, origLeft = 0, origTop = 0;
-
-            handle.addEventListener('pointerdown', (e) => {
-                if (e.target.closest('button, select')) return;
-                dragging = true;
-                raisePopup(remotePopup);
-                const rect = remotePopup.getBoundingClientRect();
-                remotePopup.style.left = rect.left + 'px';
-                remotePopup.style.top = rect.top + 'px';
-                remotePopup.style.transform = 'none';
-                startX = e.clientX;
-                startY = e.clientY;
-                origLeft = rect.left;
-                origTop = rect.top;
-                handle.setPointerCapture(e.pointerId);
-            });
-
-            handle.addEventListener('pointermove', (e) => {
-                if (!dragging) return;
-                const nextLeft = Math.max(8, Math.min(window.innerWidth - 140, origLeft + (e.clientX - startX)));
-                const nextTop = Math.max(8, Math.min(window.innerHeight - 60, origTop + (e.clientY - startY)));
-                remotePopup.style.left = nextLeft + 'px';
-                remotePopup.style.top = nextTop + 'px';
-            });
-
-            handle.addEventListener('pointerup', () => { dragging = false; });
-            handle.addEventListener('pointercancel', () => { dragging = false; });
-        })();
-
-        // Fire H2 RC command
-        async function sendRcCommand(cmdId, btnEl) {
-            const transport = rcTransportSelect ? rcTransportSelect.value : 'rc';
-            if (btnEl) {
-                btnEl.classList.add('firing');
-                setTimeout(() => btnEl.classList.remove('firing'), 220);
-            }
-            try {
-                const res = await fetch('/api/remote/command', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ command: cmdId, transport }),
-                }).then(r => r.json());
-                if (!res.ok) {
-                    rcStatusText.textContent = `Error: ${res.error || 'Command failed'}`;
-                } else {
-                    rcStatusText.textContent = `Sending ${res.label || cmdId} (${res.combo || res.transport})...`;
-                }
-            } catch (err) {
-                rcStatusText.textContent = `Request failed: ${err.message}`;
-            }
-        }
-
-        // Delegate click handler for all RC command buttons
-        remotePopup.addEventListener('click', (e) => {
-            const btn = e.target.closest('.rc-cmd-btn[data-cmd]');
-            if (!btn) return;
-            const cmdId = btn.dataset.cmd;
-            const needsConfirm = btn.dataset.confirm === 'true';
-
-            if (needsConfirm) {
-                if (armedCmdId !== cmdId) {
-                    if (armedTimer) clearTimeout(armedTimer);
-                    document.querySelectorAll('.rc-cmd-btn.armed').forEach(b => b.classList.remove('armed'));
-                    armedCmdId = cmdId;
-                    btn.classList.add('armed');
-                    rcStatusText.textContent = `Click "${btn.querySelector('.rc-cmd-lbl').textContent}" again within 3s to confirm!`;
-                    armedTimer = setTimeout(() => {
-                        armedCmdId = null;
-                        btn.classList.remove('armed');
-                    }, 3000);
-                    return;
-                }
-                if (armedTimer) clearTimeout(armedTimer);
-                armedCmdId = null;
-                btn.classList.remove('armed');
-            }
-            sendRcCommand(cmdId, btn);
-        });
-
-        // Header E-STOP DAMP button
-        document.getElementById('rcEstopBtn').addEventListener('click', async () => {
-            resetVirtualSticks();
-            clearRawKeys();
-            rcStatusText.textContent = 'E-STOP: Sending Damping (L2+B + Loco.Damp)...';
-            try {
-                await fetch('/api/remote/estop', { method: 'POST' });
-            } catch (err) {
-                rcStatusText.textContent = `E-STOP request error: ${err.message}`;
-            }
-        });
-
-        // Cancel active long-press button
-        rcCancelBtn.addEventListener('click', async () => {
-            try {
-                await fetch('/api/remote/cancel', { method: 'POST' });
-                rcStatusText.textContent = 'Cancelled active hold.';
-            } catch (_) {}
-        });
-
-        // --- Virtual Dual Joysticks ---
-        const stickState = { lx: 0, ly: 0, rx: 0, ry: 0 };
-        let stickStreamTimer = null;
-        const stickScaleSlider = document.getElementById('stickScaleSlider');
-        const stickScaleVal = document.getElementById('stickScaleVal');
-        stickScaleSlider.addEventListener('input', () => {
-            stickScaleVal.textContent = `${stickScaleSlider.value}%`;
-        });
-
-        function updateStickReadouts() {
-            document.getElementById('leftStickReadout').textContent = `lx: ${stickState.lx.toFixed(2)} · ly: ${stickState.ly.toFixed(2)}`;
-            document.getElementById('rightStickReadout').textContent = `rx: ${stickState.rx.toFixed(2)} · ry: ${stickState.ry.toFixed(2)}`;
-        }
-
-        function emitSticksNow() {
-            socket.emit('rc_sticks', {
-                lx: stickState.lx,
-                ly: stickState.ly,
-                rx: stickState.rx,
-                ry: stickState.ry,
-            });
-        }
-
-        function ensureStickStream() {
-            const active = Math.abs(stickState.lx) > 0.005 || Math.abs(stickState.ly) > 0.005 ||
-                           Math.abs(stickState.rx) > 0.005 || Math.abs(stickState.ry) > 0.005;
-            if (active && !stickStreamTimer) {
-                emitSticksNow();
-                stickStreamTimer = setInterval(emitSticksNow, 50);
-            } else if (!active && stickStreamTimer) {
-                clearInterval(stickStreamTimer);
-                stickStreamTimer = null;
-                emitSticksNow();
-            }
-        }
-
-        function resetVirtualSticks() {
-            stickState.lx = 0; stickState.ly = 0; stickState.rx = 0; stickState.ry = 0;
-            const lk = document.getElementById('leftStickKnob');
-            const rk = document.getElementById('rightStickKnob');
-            if (lk) lk.style.transform = 'translate(0px, 0px)';
-            if (rk) rk.style.transform = 'translate(0px, 0px)';
-            updateStickReadouts();
-            if (stickStreamTimer) {
-                clearInterval(stickStreamTimer);
-                stickStreamTimer = null;
-            }
-            emitSticksNow();
-        }
-
-        function bindVirtualStick(padId, knobId, axisX, axisY) {
-            const pad = document.getElementById(padId);
-            const knob = document.getElementById(knobId);
-            let activePtr = null;
-
-            function applyFromEvent(e) {
-                const rect = pad.getBoundingClientRect();
-                const cx = rect.left + rect.width / 2;
-                const cy = rect.top + rect.height / 2;
-                const maxR = rect.width / 2 - 22;
-                let dx = e.clientX - cx;
-                let dy = e.clientY - cy;
-                const dist = Math.hypot(dx, dy);
-                if (dist > maxR && dist > 0) {
-                    dx = (dx / dist) * maxR;
-                    dy = (dy / dist) * maxR;
-                }
-                knob.style.transform = `translate(${dx}px, ${dy}px)`;
-                const scale = parseFloat(stickScaleSlider.value || '50') / 100.0;
-                stickState[axisX] = Math.round((dx / maxR) * scale * 100) / 100;
-                stickState[axisY] = Math.round((-dy / maxR) * scale * 100) / 100;
-                updateStickReadouts();
-                ensureStickStream();
-            }
-
-            function releaseStick() {
-                activePtr = null;
-                knob.style.transform = 'translate(0px, 0px)';
-                stickState[axisX] = 0;
-                stickState[axisY] = 0;
-                updateStickReadouts();
-                ensureStickStream();
-            }
-
-            pad.addEventListener('pointerdown', (e) => {
-                activePtr = e.pointerId;
-                pad.setPointerCapture(e.pointerId);
-                applyFromEvent(e);
-            });
-            pad.addEventListener('pointermove', (e) => {
-                if (activePtr !== e.pointerId) return;
-                applyFromEvent(e);
-            });
-            pad.addEventListener('pointerup', (e) => {
-                if (activePtr === e.pointerId) releaseStick();
-            });
-            pad.addEventListener('pointercancel', (e) => {
-                if (activePtr === e.pointerId) releaseStick();
-            });
-        }
-
-        bindVirtualStick('leftStickPad', 'leftStickKnob', 'lx', 'ly');
-        bindVirtualStick('rightStickPad', 'rightStickKnob', 'rx', 'ry');
-        document.getElementById('zeroSticksBtn').addEventListener('click', resetVirtualSticks);
-        window.addEventListener('blur', () => { resetVirtualSticks(); clearRawKeys(); });
-
-        // --- Raw RC Buttons ---
-        const latchedRawMods = new Set();
-        const heldRawKeys = new Set();
-
-        function syncRawKeys() {
-            const combined = Array.from(new Set([...latchedRawMods, ...heldRawKeys]));
-            socket.emit('rc_raw', { keys: combined });
-        }
-
-        function clearRawKeys() {
-            latchedRawMods.clear();
-            heldRawKeys.clear();
-            document.querySelectorAll('.raw-key-btn').forEach(b => {
-                b.classList.remove('latched', 'held');
-            });
-            socket.emit('rc_raw', { keys: [] });
-        }
-
-        document.querySelectorAll('.raw-key-btn[data-raw-mod]').forEach(btn => {
-            btn.addEventListener('click', () => {
-                const k = btn.dataset.rawMod;
-                if (latchedRawMods.has(k)) {
-                    latchedRawMods.delete(k);
-                    btn.classList.remove('latched');
-                } else {
-                    latchedRawMods.add(k);
-                    btn.classList.add('latched');
-                }
-                syncRawKeys();
-            });
-        });
-
-        document.querySelectorAll('.raw-key-btn[data-raw-hold]').forEach(btn => {
-            const k = btn.dataset.rawHold;
-            btn.addEventListener('pointerdown', (e) => {
-                btn.setPointerCapture(e.pointerId);
-                heldRawKeys.add(k);
-                btn.classList.add('held');
-                syncRawKeys();
-            });
-            const endHold = () => {
-                if (heldRawKeys.delete(k)) {
-                    btn.classList.remove('held');
-                    syncRawKeys();
-                }
-            };
-            btn.addEventListener('pointerup', endHold);
-            btn.addEventListener('pointercancel', endHold);
-        });
-        document.getElementById('rawClearBtn').addEventListener('click', clearRawKeys);
-
-        // --- BrainCo Hands UI ---
-        (function buildFingerSliders() {
-            const host = document.getElementById('fingerSlidersList');
-            host.innerHTML = FINGER_NAMES.map((name, idx) => `
-                <div class="finger-row">
-                    <span>${name}</span>
-                    <input type="range" class="finger-slider" id="fingerSlider_${idx}" data-idx="${idx}" min="0" max="100" step="1" value="0">
-                    <span class="mono" id="fingerVal_${idx}" style="text-align:right;">0%</span>
-                    <span class="finger-live mono" id="fingerLive_${idx}">L:-- R:--</span>
-                </div>
-            `).join('');
-        })();
-
-        function getSliderPositions() {
-            const vals = [];
-            for (let i = 0; i < 6; i++) {
-                const el = document.getElementById(`fingerSlider_${i}`);
-                vals.push(Math.round((parseFloat(el.value || '0') / 100.0) * 1000) / 1000);
-            }
-            return vals;
-        }
-
-        function setSliderPositions(arr) {
-            if (!arr || arr.length < 6) return;
-            for (let i = 0; i < 6; i++) {
-                const pct = Math.round(Math.max(0, Math.min(1, Number(arr[i]) || 0)) * 100);
-                const el = document.getElementById(`fingerSlider_${i}`);
-                const lbl = document.getElementById(`fingerVal_${i}`);
-                if (el) el.value = pct;
-                if (lbl) lbl.textContent = `${pct}%`;
-            }
-        }
-
-        async function sendHandCommand(payload) {
-            const speed = parseFloat(document.getElementById('handSpeedSlider').value || '1.0');
-            try {
-                const res = await fetch('/api/hands/command', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ side: handSide, speed, ...payload }),
-                }).then(r => r.json());
-                if (res.ok) {
-                    rcStatusText.textContent = `Hands (${res.side}): ${res.label} @ speed ${res.speed}`;
-                } else {
-                    rcStatusText.textContent = `Hand error: ${res.error}`;
-                }
-            } catch (err) {
-                rcStatusText.textContent = `Hand request failed: ${err.message}`;
-            }
-        }
-
-        document.getElementById('handSideGroup').addEventListener('click', (e) => {
-            const b = e.target.closest('.seg-btn');
-            if (!b) return;
-            handSide = b.dataset.side;
-            document.querySelectorAll('#handSideGroup .seg-btn').forEach(x => x.classList.toggle('active', x === b));
-        });
-
-        document.getElementById('handSpeedSlider').addEventListener('input', function () {
-            document.getElementById('handSpeedVal').textContent = Number(this.value).toFixed(1);
-        });
-
-        remotePopup.addEventListener('click', (e) => {
-            const btn = e.target.closest('.rc-cmd-btn[data-hand-preset]');
-            if (!btn) return;
-            const preset = btn.dataset.handPreset;
-            if (HAND_PRESET_POS[preset]) {
-                setSliderPositions(HAND_PRESET_POS[preset]);
-            }
-            btn.classList.add('firing');
-            setTimeout(() => btn.classList.remove('firing'), 200);
-            sendHandCommand({ preset });
-        });
-
-        document.getElementById('fingerSlidersList').addEventListener('input', (e) => {
-            const slider = e.target.closest('.finger-slider');
-            if (!slider) return;
-            const idx = slider.dataset.idx;
-            document.getElementById(`fingerVal_${idx}`).textContent = `${slider.value}%`;
-            if (handAutoSend) {
-                if (handSliderDebounce) clearTimeout(handSliderDebounce);
-                handSliderDebounce = setTimeout(() => {
-                    sendHandCommand({ positions: getSliderPositions() });
-                }, 70);
-            }
-        });
-
-        document.getElementById('handApplyBtn').addEventListener('click', () => {
-            sendHandCommand({ positions: getSliderPositions() });
-        });
-
-        document.getElementById('handAutoSendBtn').addEventListener('click', function () {
-            handAutoSend = !handAutoSend;
-            this.textContent = `Auto-Send: ${handAutoSend ? 'ON' : 'OFF'}`;
-            this.classList.toggle('active', handAutoSend);
-        });
-
-        document.getElementById('handSyncBtn').addEventListener('click', () => {
-            if (!latestHandsStatus) return;
-            const src = handSide === 'right' ? latestHandsStatus.right : latestHandsStatus.left;
-            if (src && src.positions) setSliderPositions(src.positions);
-        });
-
-        document.getElementById('handStartSvcBtn').addEventListener('click', async () => {
-            rcStatusText.textContent = 'Starting brainco_hand_server...';
-            try {
-                const res = await fetch('/api/hands/service', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'start' }),
-                }).then(r => r.json());
-                rcStatusText.textContent = res.ok ? (res.message || 'BrainCo hand service started') : `Error: ${res.error}`;
-            } catch (err) {
-                rcStatusText.textContent = `Failed to start hand service: ${err.message}`;
-            }
-        });
-
-        document.getElementById('handStopSvcBtn').addEventListener('click', async () => {
-            try {
-                await fetch('/api/hands/service', {
-                    method: 'POST',
-                    headers: { 'Content-Type': 'application/json' },
-                    body: JSON.stringify({ action: 'stop' }),
-                });
-                rcStatusText.textContent = 'BrainCo hand service stopped.';
-            } catch (_) {}
-        });
-
-        function updateRemoteAndHandsUI(st) {
-            if (!st) return;
-
-            // Mode badge in RC header
-            const mm = st.motion_mode || {};
-            const modeStr = mm.fsm_name && mm.fsm_id !== null && mm.fsm_id !== undefined
-                ? `${mm.name || 'H2'} · ${mm.fsm_name} (${mm.fsm_id})`
-                : (mm.name || '--');
-            if (rcModeBadge) rcModeBadge.textContent = modeStr;
-            if (rcLiveDot) {
-                rcLiveDot.className = st.simulate ? 'dot warn' : (st.dds_connected ? 'dot ok' : 'dot');
-            }
-
-            // Remote active hold / last command status
-            const rc = st.remote;
-            if (rc) {
-                if (rc.arm_action && rc.arm_action.holding) {
-                    rcArmBadge.style.display = 'inline-block';
-                    rcArmBadge.textContent = `Arm: ${rc.arm_action.name || ('#' + rc.arm_action.id)}`;
-                } else if (rcArmBadge) {
-                    rcArmBadge.style.display = 'none';
-                }
-
-                if (rc.active_command) {
-                    const ac = rc.active_command;
-                    rcStatusText.textContent = `Active: ${ac.label} (${ac.combo}) · ${ac.elapsed.toFixed(1)}s / ${ac.duration.toFixed(1)}s`;
-                    rcProgressTrack.classList.add('active');
-                    rcProgressFill.style.width = `${Math.round((ac.progress || 0) * 100)}%`;
-                    rcCancelBtn.style.display = 'inline-block';
-                } else {
-                    rcProgressTrack.classList.remove('active');
-                    rcCancelBtn.style.display = 'none';
-                    if (rc.last_command && !armedCmdId) {
-                        const lc = rc.last_command;
-                        const t = new Date(lc.timestamp * 1000).toLocaleTimeString();
-                        rcStatusText.textContent = `Last [${t}]: ${lc.label} (${lc.combo}) · ${lc.status}`;
-                    }
-                }
-            }
-
-            // BrainCo hands live status
-            const hands = st.hands;
-            if (hands) {
-                latestHandsStatus = hands;
-                const lPill = document.getElementById('leftHandPill');
-                const lDot = document.getElementById('leftHandDot');
-                const rPill = document.getElementById('rightHandPill');
-                const rDot = document.getElementById('rightHandDot');
-
-                if (hands.left && hands.left.connected) {
-                    lPill.className = 'pill ok'; lDot.className = 'dot ok';
-                } else {
-                    lPill.className = 'pill'; lDot.className = 'dot';
-                }
-                if (hands.right && hands.right.connected) {
-                    rPill.className = 'pill ok'; rDot.className = 'dot ok';
-                } else {
-                    rPill.className = 'pill'; rDot.className = 'dot';
-                }
-
-                const ports = (hands.serial_ports || []).map(p => p.replace('/dev/', '')).join(', ');
-                document.getElementById('handPortsText').textContent = ports ? `Ports: ${ports}` : 'Ports: none';
-
-                const startBtn = document.getElementById('handStartSvcBtn');
-                const stopBtn = document.getElementById('handStopSvcBtn');
-                if (hands.service_running) {
-                    startBtn.style.display = 'none';
-                    stopBtn.style.display = st.simulate ? 'none' : 'inline-block';
-                } else {
-                    startBtn.style.display = 'inline-block';
-                    startBtn.disabled = !hands.service_binary_exists;
-                    stopBtn.style.display = 'none';
-                }
-
-                for (let i = 0; i < 6; i++) {
-                    const liveEl = document.getElementById(`fingerLive_${i}`);
-                    if (!liveEl) continue;
-                    const lp = hands.left && hands.left.connected ? `${Math.round(hands.left.positions[i] * 100)}%` : '--';
-                    const rp = hands.right && hands.right.connected ? `${Math.round(hands.right.positions[i] * 100)}%` : '--';
-                    liveEl.textContent = `L:${lp} R:${rp}`;
-                }
-            }
-        }
-
-        // Keyboard shortcuts: C toggles camera popup, R toggles remote popup, Escape closes open popups
-        window.addEventListener('keydown', (e) => {
-            if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
-            if (e.key === 'c' || e.key === 'C') {
-                if (cameraOpen) closeCameraPopup();
-                else { openCameraPopup(); raisePopup(cameraPopup); }
-            } else if (e.key === 'r' || e.key === 'R') {
-                if (remoteOpen) closeRemotePopup();
-                else openRemotePopup();
-            } else if (e.key === 'Escape') {
-                if (remoteOpen) closeRemotePopup();
-                if (cameraOpen) closeCameraPopup();
-            }
-        });
-
-        // --- Socket.IO ---
-        socket.on('connect', () => {
-            document.getElementById('ddsText').textContent = 'WS Connected...';
-        });
-
-        socket.on('disconnect', () => {
-            document.getElementById('ddsPill').className = 'pill err';
-            document.getElementById('ddsDot').className = 'dot';
-            document.getElementById('ddsText').textContent = 'WS Disconnected';
-        });
-
-        socket.on('motor_update', handleTelemetryPayload);
-
-        // --- Animation Loop & Init ---
-        function animate() {
-            requestAnimationFrame(animate);
-            controls.update();
-            renderer.render(scene, camera);
-        }
-
-        async function init() {
-            initScene();
-            await loadRobotModel();
-            animate();
-            try {
-                const initial = await fetch('/api/status').then(r => r.json());
-                handleTelemetryPayload(initial);
-            } catch (err) {
-                console.warn('Initial /api/status fetch failed:', err);
-            }
-        }
-
-        init();
-    </script>
+    <div class="popup-body">
+      <div class="field-row">
+        <select id="camFpsSelect" style="max-width:105px;">
+          <option value="5">5 FPS</option>
+          <option value="10">10 FPS</option>
+          <option value="15" selected>15 FPS</option>
+          <option value="25">25 FPS</option>
+        </select>
+        <button class="btn inline" id="camPauseBtn">Pause</button>
+        <button class="btn inline" id="camSnapshotBtn">Snapshot</button>
+        <button class="btn inline" id="camFullscreenBtn">Full</button>
+      </div>
+      <div class="cam-stage" id="camStage">
+        <img id="cameraStreamImg" alt="Unitree H2 Head Camera">
+        <div class="cam-overlay" id="camOverlayMsg"><span id="camOverlayText">Connecting to videohub...</span></div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Floating Virtual RC Sticks & Raw Pad Popup -->
+  <div class="popup" id="remotePopup" role="dialog" aria-label="Virtual RC Controller" style="top:76px;right:20px;">
+    <div class="popup-head" id="remoteDragHandle">
+      <strong>Virtual RC Controller (rt/wirelesscontroller)</strong>
+      <button class="close-btn" id="rcCloseBtn" aria-label="Close Remote Control">×</button>
+    </div>
+    <div class="popup-body">
+      <div class="card-sub mono" id="rcActiveText">Idle (no RC packets sent)</div>
+      <div class="field-row">
+        <div class="field-col">
+          <div class="field-label"><span>Stick Scale</span><span class="mono" id="rcStickScaleVal">50%</span></div>
+          <input type="range" id="rcStickScaleSlider" min="20" max="100" step="5" value="50">
+        </div>
+        <button class="btn inline" id="rcZeroSticksBtn">Zero Sticks</button>
+      </div>
+      <div class="stick-pair">
+        <div style="text-align:center;">
+          <div class="joy-base" id="rcLeftPad"><div class="joy-knob" id="rcLeftKnob"></div></div>
+          <div class="mono card-sub" id="rcLeftReadout">lx: 0.00 · ly: 0.00</div>
+        </div>
+        <div style="text-align:center;">
+          <div class="joy-base" id="rcRightPad"><div class="joy-knob" id="rcRightKnob"></div></div>
+          <div class="mono card-sub" id="rcRightReadout">rx: 0.00 · ry: 0.00</div>
+        </div>
+      </div>
+      <div class="card-head">
+        <span class="card-title">Raw RC Keys (Hold / Latch Modifiers)</span>
+        <button class="mini-chip" id="rcRawClearBtn">Release All</button>
+      </div>
+      <div class="rc-raw-grid">
+        <button class="btn inline raw-key-btn" data-raw-mod="L1">L1</button>
+        <button class="btn inline raw-key-btn" data-raw-mod="L2">L2</button>
+        <button class="btn inline raw-key-btn" data-raw-mod="R1">R1</button>
+        <button class="btn inline raw-key-btn" data-raw-mod="R2">R2</button>
+        <button class="btn inline raw-key-btn" data-raw-mod="SELECT">SELECT</button>
+        <button class="btn inline raw-key-btn" data-raw-hold="START">START</button>
+        <button class="btn inline raw-key-btn" data-raw-hold="A">A</button>
+        <button class="btn inline raw-key-btn" data-raw-hold="B">B</button>
+        <button class="btn inline raw-key-btn" data-raw-hold="X">X</button>
+        <button class="btn inline raw-key-btn" data-raw-hold="Y">Y</button>
+        <button class="btn inline raw-key-btn" data-raw-hold="UP">UP</button>
+        <button class="btn inline raw-key-btn" data-raw-hold="DOWN">DOWN</button>
+        <button class="btn inline raw-key-btn" data-raw-hold="LEFT">LEFT</button>
+        <button class="btn inline raw-key-btn" data-raw-hold="RIGHT">RIGHT</button>
+      </div>
+    </div>
+  </div>
+
+  <script src="/assets/h2_ui/app.js"></script>
 </body>
-
 </html>
