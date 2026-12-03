@@ -54,9 +54,9 @@ def test_http_fsm_velocity_arm_vui_and_estop_flow(sim_client):
     r_fsm = client.post("/api/h2/fsm", json={"fsm_id": 601})
     assert r_fsm.status_code == 200 and r_fsm.get_json()["req_id"] > 0
     time.sleep(0.06)
-    r_vel = client.post("/api/h2/velocity", json={"vx": 1.5, "vy": 0.0, "omega": 0.0})
+    r_vel = client.post("/api/h2/velocity", json={"vx": 3.5, "vy": 0.0, "omega": 0.0})
     assert r_vel.status_code == 200
-    assert r_vel.get_json()["clamped"][0] == 0.8  # Server-side clamp
+    assert r_vel.get_json()["clamped"][0] == 2.5  # Server-side clamp
 
     # Trigger latched E-Stop -> velocity blocked until released
     assert client.post("/api/h2/estop", json={"reason": "integration test"}).status_code == 200
@@ -98,3 +98,12 @@ def test_offline_zero_cdn_and_mobile_touch_css_and_js_syntax():
     assert "setPointerCapture" in js
     res = subprocess.run(["node", "--check", os.path.join(ROOT, "assets", "h2_ui", "app.js")], capture_output=True, text=True)
     assert res.returncode == 0, res.stderr
+
+
+@pytest.mark.req("REQ-012")
+def test_sim_camera_snapshot_returns_jpeg(sim_client):
+    """Simulation mode serves a valid JPEG head-camera snapshot on /api/camera/snapshot."""
+    client, _ = sim_client
+    r = client.get("/api/camera/snapshot")
+    assert r.status_code == 200
+    assert r.data.startswith(b"\xff\xd8")

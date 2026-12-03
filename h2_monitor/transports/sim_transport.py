@@ -6,6 +6,7 @@ from threading import Event, Thread
 from typing import Any, Callable
 
 from ..api_catalog import SERVICES
+from ..sim_camera import render_sim_camera_jpeg
 from ..simulator import H2Simulator
 from .base import BaseTransport
 
@@ -99,6 +100,21 @@ class SimTransport(BaseTransport):
 
     def manage_hand_service(self, action: str) -> dict[str, Any]:
         return {"ok": True, "message": f"Simulated BrainCo hands already active ({action})"}
+
+    def get_camera_frame(self, max_age: float = 0.04) -> bytes | None:
+        snap = self.sim.step()
+        return render_sim_camera_jpeg(snap, width=640, height=480)
+
+    def get_camera_info(self) -> dict[str, Any]:
+        return {
+            "available": True,
+            "width": 640,
+            "height": 480,
+            "size_kb": 18.0,
+            "fps": 15.0,
+            "source": "sim:/camera/image_raw",
+            "error": None,
+        }
 
     def get_topics(self, touch_active: bool = False) -> dict[str, Any]:
         ref = [

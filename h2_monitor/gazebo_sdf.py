@@ -156,6 +156,23 @@ def build_h2_world_sdf(urdf_path: Path | None = None, out_path: Path | None = No
                 mat_el = ET.SubElement(vis, "material")
             _apply_pbr_material(mat_el, spec)
 
+        if lname == "head_yaw_link":
+            sensor = ET.SubElement(link, "sensor", {"name": "head_camera", "type": "camera"})
+            ET.SubElement(sensor, "pose").text = "0.0867 0.030 0.010 0 0 0"
+            ET.SubElement(sensor, "always_on").text = "1"
+            ET.SubElement(sensor, "update_rate").text = "15"
+            ET.SubElement(sensor, "visualize").text = "true"
+            ET.SubElement(sensor, "topic").text = "/camera/image_raw"
+            cam = ET.SubElement(sensor, "camera")
+            ET.SubElement(cam, "horizontal_fov").text = "1.396"
+            img_el = ET.SubElement(cam, "image")
+            ET.SubElement(img_el, "width").text = "640"
+            ET.SubElement(img_el, "height").text = "480"
+            ET.SubElement(img_el, "format").text = "R8G8B8"
+            clip = ET.SubElement(cam, "clip")
+            ET.SubElement(clip, "near").text = "0.1"
+            ET.SubElement(clip, "far").text = "50.0"
+
     # Attach velocity-servo JointPositionController plugins + viscous damping for jitter-free motion
     model_name = model.attrib.get("name", "H2")
     for joint in model.findall("joint"):
@@ -203,6 +220,12 @@ def build_h2_world_sdf(urdf_path: Path | None = None, out_path: Path | None = No
     _add_plugin(world, "gz-sim-physics-system", "gz::sim::systems::Physics")
     _add_plugin(world, "gz-sim-user-commands-system", "gz::sim::systems::UserCommands")
     _add_plugin(world, "gz-sim-scene-broadcaster-system", "gz::sim::systems::SceneBroadcaster")
+    _add_plugin(
+        world,
+        "gz-sim-sensors-system",
+        "gz::sim::systems::Sensors",
+        [("render_engine", "ogre2")],
+    )
 
     scene = ET.SubElement(world, "scene")
     ET.SubElement(scene, "ambient").text = "0.75 0.78 0.84 1"
@@ -239,6 +262,21 @@ def build_h2_world_sdf(urdf_path: Path | None = None, out_path: Path | None = No
     ET.SubElement(gmat, "ambient").text = "0.48 0.53 0.60 1"
     ET.SubElement(gmat, "diffuse").text = "0.48 0.53 0.60 1"
     ET.SubElement(gmat, "specular").text = "0.08 0.08 0.08 1"
+
+    for pname, ppose, prgba in (
+        ("landmark_left", "3.5 1.2 0.75 0 0 0", "0.06 0.65 0.91 1"),
+        ("landmark_right", "3.5 -1.2 0.75 0 0 0", "0.96 0.62 0.04 1"),
+    ):
+        pm = ET.SubElement(world, "model", {"name": pname})
+        ET.SubElement(pm, "static").text = "true"
+        ET.SubElement(pm, "pose").text = ppose
+        pl = ET.SubElement(pm, "link", {"name": "link"})
+        pvis = ET.SubElement(pl, "visual", {"name": "visual"})
+        pbox = ET.SubElement(ET.SubElement(pvis, "geometry"), "box")
+        ET.SubElement(pbox, "size").text = "0.35 0.35 1.5"
+        pmat = ET.SubElement(pvis, "material")
+        ET.SubElement(pmat, "ambient").text = prgba
+        ET.SubElement(pmat, "diffuse").text = prgba
 
     world.append(model)
 

@@ -490,26 +490,57 @@ class H2Simulator:
                 target_q[6], target_q[7], target_q[8] = rp, rr, ry
                 self.z = 0.25
             elif self.fsm_id in (601, 701, 703):
-                # Walking / continuous gait cycle
-                amp = min(0.55, 0.15 + 0.55 * speed) if (speed > 0.02 or abs(self.omega) > 0.05 or self.balance_mode == 1) else 0.03
-                freq = 4.2 if (speed > 0.02 or self.balance_mode == 1) else 1.5
-                ph = t * freq
-                theta_l = -0.15 + amp * math.sin(ph)
-                theta_r = -0.15 + amp * math.sin(ph + math.pi)
-                lp, lr, ly = _canted_hip_ik(theta_l, -1)
-                rp, rr, ry = _canted_hip_ik(theta_r, +1)
-                target_q[0], target_q[1], target_q[2] = lp, lr, ly
-                target_q[6], target_q[7], target_q[8] = rp, rr, ry
-                target_q[3] = min(2.45, max(0.0, 0.30 + max(0.0, -amp * 1.1 * math.sin(ph))))
-                target_q[5] = max(-1.13, min(0.61, -0.15 - 0.5 * amp * math.sin(ph)))
-                target_q[9] = min(2.45, max(0.0, 0.30 + max(0.0, -amp * 1.1 * math.sin(ph + math.pi))))
-                target_q[11] = max(-1.13, min(0.61, -0.15 - 0.5 * amp * math.sin(ph + math.pi)))
-                # Natural arm swing
-                target_q[15] = 0.25 * math.sin(ph + math.pi)
-                target_q[22] = 0.25 * math.sin(ph)
-                target_q[18] = 0.45
-                target_q[25] = 0.45
-                self.z = 1.02 + 0.015 * abs(math.sin(ph))
+                # Locomotion (still in Balance Stand when vx/vy/omega == 0, arms straight down in walk)
+                is_moving = speed > 0.02 or abs(self.omega) > 0.05
+                is_stepping = is_moving or (self.balance_mode == 1)
+                is_running = (self.motion_mode_name == "running") or (speed > 0.95)
+                if not is_stepping:
+                    lp, lr, ly = _canted_hip_ik(-0.10, -1)
+                    rp, rr, ry = _canted_hip_ik(-0.10, +1)
+                    target_q[0], target_q[1], target_q[2] = lp, lr, ly
+                    target_q[6], target_q[7], target_q[8] = rp, rr, ry
+                    target_q[3] = target_q[9] = 0.20
+                    target_q[5] = target_q[11] = -0.10
+                    target_q[15] = target_q[22] = 0.0
+                    target_q[18] = target_q[25] = 0.06
+                    self.z = 1.04
+                elif is_running and is_moving:
+                    amp = min(0.75, 0.28 + 0.24 * speed)
+                    freq = min(8.5, 5.2 + 1.4 * speed)
+                    ph = t * freq
+                    theta_l = -0.22 + amp * math.sin(ph)
+                    theta_r = -0.22 + amp * math.sin(ph + math.pi)
+                    lp, lr, ly = _canted_hip_ik(theta_l, -1)
+                    rp, rr, ry = _canted_hip_ik(theta_r, +1)
+                    target_q[0], target_q[1], target_q[2] = lp, lr, ly
+                    target_q[6], target_q[7], target_q[8] = rp, rr, ry
+                    target_q[3] = min(2.45, max(0.0, 0.42 + max(0.0, -amp * 1.25 * math.sin(ph))))
+                    target_q[5] = max(-1.13, min(0.61, -0.22 - 0.55 * amp * math.sin(ph)))
+                    target_q[9] = min(2.45, max(0.0, 0.42 + max(0.0, -amp * 1.25 * math.sin(ph + math.pi))))
+                    target_q[11] = max(-1.13, min(0.61, -0.22 - 0.55 * amp * math.sin(ph + math.pi)))
+                    target_q[14] = 0.12
+                    target_q[15] = 0.45 * math.sin(ph + math.pi)
+                    target_q[22] = 0.45 * math.sin(ph)
+                    target_q[18] = target_q[25] = 0.85
+                    self.z = 1.00 + 0.03 * abs(math.sin(ph))
+                else:
+                    amp = min(0.48, 0.14 + 0.35 * max(speed, abs(self.omega) * 0.4))
+                    freq = 3.8 + 1.2 * min(speed, 1.0)
+                    ph = t * freq
+                    theta_l = -0.14 + amp * math.sin(ph)
+                    theta_r = -0.14 + amp * math.sin(ph + math.pi)
+                    lp, lr, ly = _canted_hip_ik(theta_l, -1)
+                    rp, rr, ry = _canted_hip_ik(theta_r, +1)
+                    target_q[0], target_q[1], target_q[2] = lp, lr, ly
+                    target_q[6], target_q[7], target_q[8] = rp, rr, ry
+                    target_q[3] = min(2.45, max(0.0, 0.28 + max(0.0, -amp * 1.1 * math.sin(ph))))
+                    target_q[5] = max(-1.13, min(0.61, -0.14 - 0.5 * amp * math.sin(ph)))
+                    target_q[9] = min(2.45, max(0.0, 0.28 + max(0.0, -amp * 1.1 * math.sin(ph + math.pi))))
+                    target_q[11] = max(-1.13, min(0.61, -0.14 - 0.5 * amp * math.sin(ph + math.pi)))
+                    # Real H2 keeps arms straight down during Walk mode
+                    target_q[15] = target_q[22] = 0.0
+                    target_q[18] = target_q[25] = 0.06
+                    self.z = 1.02 + 0.012 * abs(math.sin(ph))
             else:
                 # Stand / Damp / ZeroTorque
                 lp, lr, ly = _canted_hip_ik(-0.10, -1)
@@ -518,7 +549,8 @@ class H2Simulator:
                 target_q[6], target_q[7], target_q[8] = rp, rr, ry
                 target_q[3] = target_q[9] = 0.20
                 target_q[5] = target_q[11] = -0.10
-                target_q[18] = target_q[25] = 0.35
+                target_q[15] = target_q[22] = 0.0
+                target_q[18] = target_q[25] = 0.06
                 self.z = 1.04
 
             # Upper-body Arm Action overlays

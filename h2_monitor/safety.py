@@ -25,9 +25,9 @@ from .api_catalog import (
 class SafetyConfig:
     """Tunable safety limits and thresholds for Unitree H2 console."""
 
-    max_vx: float = 0.8
-    max_vy: float = 0.4
-    max_omega: float = 0.8
+    max_vx: float = 2.5
+    max_vy: float = 0.6
+    max_omega: float = 1.5
     teleop_timeout: float = 0.4
     stop_retry_period: float = 0.3
     max_stop_attempts: int = 3

@@ -228,8 +228,6 @@ def create_app(
     # ------------------------------------------------------------------ Camera Routes
     @app.route("/api/camera/stream")
     def camera_stream():
-        if ctrl.transport.name == "sim":
-            return jsonify({"error": "Camera feed unavailable in simulation mode"}), 503
         try:
             fps = float(request.args.get("fps", 15))
         except (TypeError, ValueError):
@@ -242,8 +240,6 @@ def create_app(
 
     @app.route("/api/camera/snapshot")
     def camera_snapshot():
-        if ctrl.transport.name == "sim":
-            return jsonify({"error": "Camera feed unavailable in simulation mode"}), 503
         frame = ctrl.transport.get_camera_frame(max_age=0.05)
         if frame is None:
             return jsonify({"error": ctrl.transport.get_camera_info().get("error") or "No camera frame available"}), 503

@@ -8,7 +8,9 @@ the floating base pose `(x, y, z, roll, pitch, yaw)` asynchronously via
 """
 from __future__ import annotations
 
+import io
 import math
+import time
 from threading import Event, Lock, Thread
 from typing import Any
 
@@ -74,6 +76,7 @@ class GazeboH2Bridge:
             import gz.transport13
             from gz.msgs10.boolean_pb2 import Boolean
             from gz.msgs10.double_pb2 import Double
+            from gz.msgs10.image_pb2 import Image as GzImage
             from gz.msgs10.pose_pb2 import Pose
         except ImportError as exc:
             raise RuntimeError(f"Gazebo Python bindings (gz.transport13 / gz.msgs10) not available: {exc}") from exc
@@ -89,6 +92,9 @@ class GazeboH2Bridge:
             idx: self._node.advertise(f"/model/{model_name}/joint/{jname}/cmd_pos", Double)
             for idx, jname in enumerate(MOTOR_JOINT_NAMES)
         }
+        self._cam_lock = Lock()
+        self._latest_cam: tuple[int, int, bytes, bytes, float] | None = None
+        self._node.subscribe(GzImage, "/camera/image_raw", self._on_gz_image)
 
         self._last_pose: tuple[float, float, float, float, float, float] | None = None
         self._pending_pose: tuple[float, float, float, float, float, float] | None = None
@@ -148,6 +154,30 @@ class GazeboH2Bridge:
             with self._pose_lock:
                 self._pending_pose = pose_tuple
             self._pose_event.set()
+
+    def _on_gz_image(self, msg: Any) -> None:
+        w, h = int(msg.width), int(msg.height)
+        raw = bytes(msg.data)
+        if w <= 0 or h <= 0 or len(raw) < w * h * 3:
+            return
+        try:
+            from PIL import Image as PilImage
+            im = PilImage.frombytes("RGB", (w, h), raw[: w * h * 3])
+            buf = io.BytesIO()
+            im.save(buf, format="JPEG", quality=80)
+            jpeg = buf.getvalue()
+        except Exception:
+            return
+        with self._cam_lock:
+            self._latest_cam = (w, h, raw[: w * h * 3], jpeg, time.monotonic())
+
+    def get_latest_camera_frame(self, max_age: float = 1.0) -> tuple[int, int, bytes, bytes, float] | None:
+        with self._cam_lock:
+            if self._latest_cam is None:
+                return None
+            if (time.monotonic() - self._latest_cam[4]) > max_age:
+                return None
+            return self._latest_cam
 
     def close(self) -> None:
         self._stop_event.set()

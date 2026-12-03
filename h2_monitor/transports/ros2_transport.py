@@ -6,6 +6,7 @@ all temporary raw subscriptions within 6 s after it closes.
 """
 from __future__ import annotations
 
+import io
 import json
 import math
 import os
@@ -38,6 +39,7 @@ try:
     from rclpy.node import Node
     from rclpy.qos import qos_profile_sensor_data
     from rosidl_runtime_py.utilities import get_message
+    from sensor_msgs.msg import CompressedImage as RosCompressedImage, Image as RosImage
     from std_msgs.msg import String as RosString
 except ImportError:  # pragma: no cover
     rclpy = None
@@ -45,6 +47,8 @@ except ImportError:  # pragma: no cover
     Node = object
     qos_profile_sensor_data = None
     get_message = None
+    RosCompressedImage = None
+    RosImage = None
     RosString = None
 
 try:
@@ -187,6 +191,12 @@ class Ros2Transport(BaseTransport):
         self._msg_count = 0
         self._rate_ts = time.monotonic()
         self._hz = 0.0
+        self._cam_lock = Lock()
+        self._cam_jpeg: bytes | None = None
+        self._cam_ts = 0.0
+        self._cam_w: int | None = None
+        self._cam_h: int | None = None
+        self._cam_fps = 0.0
         self._state: dict[str, Any] = {
             "temperatures": [],
             "positions": [],
@@ -242,6 +252,13 @@ class Ros2Transport(BaseTransport):
         if RosString is not None:
             node.create_subscription(RosString, "/h2_sim/telemetry", self._on_json_telemetry, 10)
             node.create_subscription(RosString, "/audio_msg", self._on_audio_msg, 10)
+        if RosCompressedImage is not None:
+            node.create_subscription(
+                RosCompressedImage, "/camera/image_raw/compressed", self._on_compressed_image, qos_profile_sensor_data
+            )
+        if RosImage is not None:
+            node.create_subscription(RosImage, "/camera/image_raw", self._on_raw_image, qos_profile_sensor_data)
+            node.create_subscription(RosImage, "/camera/color/image_raw", self._on_raw_image, qos_profile_sensor_data)
         if HgLowState is not None:
             node.create_subscription(HgLowState, "/lowstate", self._on_lowstate, qos_profile_sensor_data)
             node.create_subscription(HgLowState, "/lf/lowstate", self._on_lowstate, qos_profile_sensor_data)
@@ -517,12 +534,82 @@ class Ros2Transport(BaseTransport):
             pub.publish(msg)
         return True
 
+    def _on_compressed_image(self, msg: Any) -> None:
+        buf = bytes(msg.data)
+        if not buf.startswith(b"\xff\xd8"):
+            return
+        now = time.monotonic()
+        with self._cam_lock:
+            dt = max(1e-3, now - self._cam_ts) if self._cam_ts else 0.1
+            self._cam_fps = round(0.7 * self._cam_fps + 0.3 * (1.0 / dt), 1) if self._cam_ts else 10.0
+            self._cam_jpeg = buf
+            self._cam_ts = now
+            self._cam_w = self._cam_w or 640
+            self._cam_h = self._cam_h or 480
+
+    def _on_raw_image(self, msg: Any) -> None:
+        now = time.monotonic()
+        with self._cam_lock:
+            if (now - self._cam_ts) < 0.08:
+                return
+        w, h = int(msg.width), int(msg.height)
+        enc = str(getattr(msg, "encoding", "rgb8")).lower()
+        raw = bytes(msg.data)
+        if w <= 0 or h <= 0 or len(raw) < w * h * 3:
+            return
+        try:
+            from PIL import Image as PilImage
+            mode = "BGR" if "bgr" in enc else "RGB"
+            im = PilImage.frombytes("RGB", (w, h), raw[: w * h * 3], "raw", mode)
+            out = io.BytesIO()
+            im.save(out, format="JPEG", quality=80)
+            jpeg = out.getvalue()
+        except Exception:
+            return
+        with self._cam_lock:
+            dt = max(1e-3, now - self._cam_ts) if self._cam_ts else 0.1
+            self._cam_fps = round(0.7 * self._cam_fps + 0.3 * (1.0 / dt), 1) if self._cam_ts else 10.0
+            self._cam_jpeg = jpeg
+            self._cam_ts = now
+            self._cam_w, self._cam_h = w, h
+
+    def get_camera_frame(self, max_age: float = 0.04) -> bytes | None:
+        with self._cam_lock:
+            if self._cam_jpeg is None or (time.monotonic() - self._cam_ts) > max(1.5, max_age):
+                return None
+            return self._cam_jpeg
+
+    def get_camera_info(self) -> dict[str, Any]:
+        with self._cam_lock:
+            avail = self._cam_jpeg is not None and (time.monotonic() - self._cam_ts) < 2.5
+            return {
+                "available": avail,
+                "width": self._cam_w,
+                "height": self._cam_h,
+                "size_kb": round(len(self._cam_jpeg) / 1024.0, 1) if self._cam_jpeg else 0.0,
+                "fps": self._cam_fps,
+                "source": "/camera/image_raw",
+                "error": None if avail else "Waiting for /camera/image_raw stream...",
+            }
+
     def get_topics(self, touch_active: bool = False) -> dict[str, Any]:
         if touch_active and self._scanner is not None:
             self._scanner.touch()
         with self._lock:
             active = list(self._cached_active_topics)
         ref = []
+        for topic, typ, role in (
+            ("/camera/image_raw", "sensor_msgs/msg/Image", "H2 Binocular Head Camera (raw)"),
+            ("/camera/image_raw/compressed", "sensor_msgs/msg/CompressedImage", "H2 Binocular Head Camera (JPEG)"),
+        ):
+            ref.append({
+                "topic": topic,
+                "type": typ,
+                "role": role,
+                "min_hz": 5,
+                "hz": self._cam_fps,
+                "status": "ok" if self._cam_jpeg is not None else "idle",
+            })
         for svc, meta in SERVICES.items():
             ref.append({
                 "topic": meta["ros_req"],

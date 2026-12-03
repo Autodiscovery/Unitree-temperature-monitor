@@ -17,6 +17,7 @@ import time
 
 from .api_catalog import SERVICES
 from .gazebo_bridge import MOTOR_JOINT_NAMES, GazeboH2Bridge
+from .sim_camera import render_sim_camera_frame
 from .simulator import H2Simulator
 from .transports.ros2_transport import sanitize_cyclonedds_uri
 
@@ -33,7 +34,7 @@ def main() -> None:
     try:
         import rclpy
         from rclpy.signals import SignalHandlerOptions
-        from sensor_msgs.msg import JointState
+        from sensor_msgs.msg import CompressedImage, Image as RosImage, JointState
         from std_msgs.msg import String as RosString
     except ImportError as exc:
         sys.exit(f"ROS 2 (rclpy) not found: {exc}")
@@ -57,6 +58,8 @@ def main() -> None:
 
     tel_pub = node.create_publisher(RosString, "/h2_sim/telemetry", 10)
     joint_pub = node.create_publisher(JointState, "/joint_states", 10)
+    cam_raw_pub = node.create_publisher(RosImage, "/camera/image_raw", 5)
+    cam_comp_pub = node.create_publisher(CompressedImage, "/camera/image_raw/compressed", 5)
     resp_pubs = {}
     json_resp_pubs = {}
 
@@ -110,19 +113,49 @@ def main() -> None:
         node.create_subscription(RosString, f"/h2_sim{meta['ros_req']}", _make_json_cb(), 20)
 
     period = 1.0 / max(1.0, float(args.rate))
+    cam_stride = max(1, int(round(float(args.rate) / 10.0)))
+    tick_idx = [0]
 
     def _tick():
         snap = sim.step()
         tel_pub.publish(RosString(data=json.dumps(snap, separators=(",", ":"))))
 
+        now_msg = node.get_clock().now().to_msg()
         js = JointState()
-        js.header.stamp = node.get_clock().now().to_msg()
+        js.header.stamp = now_msg
         js.name = list(MOTOR_JOINT_NAMES)
         js.position = [float(p.get("position", 0.0)) for p in snap.get("positions", [])]
         joint_pub.publish(js)
 
         if gz_bridge is not None:
             gz_bridge.publish_state(snap)
+
+        tick_idx[0] += 1
+        if tick_idx[0] % cam_stride == 0:
+            gz_cam = gz_bridge.get_latest_camera_frame() if gz_bridge is not None else None
+            if gz_cam is not None:
+                cw, ch, rgb_bytes, jpeg_bytes, _ = gz_cam
+            else:
+                cw, ch = 640, 480
+                jpeg_bytes, rgb_bytes = render_sim_camera_frame(snap, width=cw, height=ch)
+
+            cmsg = CompressedImage()
+            cmsg.header.stamp = now_msg
+            cmsg.header.frame_id = "camera"
+            cmsg.format = "jpeg"
+            cmsg.data = list(jpeg_bytes)
+            cam_comp_pub.publish(cmsg)
+
+            rmsg = RosImage()
+            rmsg.header.stamp = now_msg
+            rmsg.header.frame_id = "camera"
+            rmsg.height = ch
+            rmsg.width = cw
+            rmsg.encoding = "rgb8"
+            rmsg.is_bigendian = False
+            rmsg.step = cw * 3
+            rmsg.data = list(rgb_bytes)
+            cam_raw_pub.publish(rmsg)
 
     node.create_timer(period, _tick)
     gz_note = f" + Gazebo({args.gz_world}/{args.gz_model})" if gz_bridge is not None else ""

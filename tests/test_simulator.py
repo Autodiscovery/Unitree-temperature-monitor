@@ -61,3 +61,17 @@ def test_simulator_arm_voice_motion_switcher_and_fault_injection():
     assert snap["temperatures"][3]["winding"] >= 80
     assert snap["temperatures"][9]["motorstate"] == 0x10
     assert sim.inject_fault("clear")["ok"] is True
+
+    # Walk mode stationary keeps arms straight down and velocity=0; run mode allows 2.0 m/s
+    sim2 = H2Simulator()
+    sim2.handle_api_request("sport", 7101, '{"data": 601}')
+    sim2.handle_api_request("sport", 7105, '{"velocity": [0.0, 0.0, 0.0], "duration": 0.5}')
+    snap_idle = sim2.step(now=sim2._last_step + 0.04)
+    assert abs(snap_idle["positions"][15]["position"]) < 0.02
+    assert abs(snap_idle["positions"][22]["position"]) < 0.02
+
+    code, _ = sim2.handle_api_request("sport", 7105, '{"velocity": [2.0, 0.0, 0.0], "duration": 2.0}')
+    assert code == 0
+    for _ in range(5):
+        snap_run = sim2.step(now=sim2._last_step + 0.04)
+    assert snap_run["odom"]["vx"] > 0.5

@@ -117,7 +117,9 @@
   // ------------------------------------------------------------------ Three.js 31-DoF H2 Scene
   let scene, camera, renderer, controls, robotRoot, robotTiltWrapper, robotTiltGroup;
   let sceneGrid = null, sceneFloor = null;
-  let initialCameraFocused = false, userMovedCamera = false;
+  let initialCameraFocused = false, userMovedCamera = false, chaseCamera = false;
+  const _chaseTarget = new THREE.Vector3();
+  const _chasePos = new THREE.Vector3();
   const _footBox = new THREE.Box3();
   const _tmpBox = new THREE.Box3();
   const FOOT_LINKS = ['left_ankle_pitch_link', 'right_ankle_pitch_link', 'left_ankle_roll_link', 'right_ankle_roll_link'];
@@ -386,8 +388,19 @@
     return { center: center.clone(), size: size.clone(), dist, yaw };
   }
 
+  function setChaseCamera(enabled) {
+    chaseCamera = !!enabled;
+    const btn = document.getElementById('toggleChaseBtn');
+    if (btn) btn.classList.toggle('active', chaseCamera);
+    if (chaseCamera) {
+      userMovedCamera = true;
+      document.querySelectorAll('[data-cam-preset]').forEach((b) => b.classList.remove('active'));
+    }
+  }
+
   function setCameraPreset(preset) {
     if (!camera || !controls) return;
+    setChaseCamera(false);
     const { center, size, dist, yaw } = getRobotFraming();
     const fx = Math.sin(yaw);
     const fz = Math.cos(yaw);
@@ -446,7 +459,10 @@
     controls = new THREE.OrbitControls(camera, renderer.domElement);
     controls.enableDamping = true;
     controls.dampingFactor = 0.08;
-    controls.addEventListener('start', () => { userMovedCamera = true; });
+    controls.addEventListener('start', () => {
+      userMovedCamera = true;
+      if (chaseCamera) setChaseCamera(false);
+    });
     setCameraPreset('reset');
 
     scene.add(new THREE.AmbientLight(0xf1f5f9, 0.55));
@@ -1054,7 +1070,8 @@
     document.getElementById('velCmdX').textContent = Number(vr[0]).toFixed(2);
     document.getElementById('velCmdY').textContent = Number(vr[1]).toFixed(2);
     document.getElementById('velCmdW').textContent = Number(vr[2]).toFixed(2);
-    const spdPct = Math.min(100, Math.round((Math.hypot(vr[0], vr[1]) / (runtimeCfg.limits.max_vx || 0.8)) * 100));
+    const spdDenom = Math.max(0.8, Number(document.getElementById('linLimitSlider')?.value || 0.8), runtimeCfg.limits.max_vx || 2.5);
+    const spdPct = Math.min(100, Math.round((Math.hypot(vr[0], vr[1]) / spdDenom) * 100));
     const smf = document.getElementById('speedMeterFill');
     if (smf) smf.style.width = `${spdPct}%`;
 
@@ -1353,6 +1370,10 @@
       b.addEventListener('click', () => setCameraPreset(b.dataset.camPreset));
     });
     document.getElementById('resetCamBtn').addEventListener('click', () => setCameraPreset('reset'));
+    const chaseBtn = document.getElementById('toggleChaseBtn');
+    if (chaseBtn) {
+      chaseBtn.addEventListener('click', () => setChaseCamera(!chaseCamera));
+    }
     document.getElementById('toggleJoyBtn').addEventListener('click', function () {
       const joy = document.getElementById('touchJoy');
       const showing = getComputedStyle(joy).display !== 'none';
@@ -1394,7 +1415,23 @@
       const b = e.target.closest('[data-rc-cmd]');
       if (!b) return;
       const cid = b.dataset.rcCmd;
-      const fire = () => apiPost('/api/remote/command', { command: cid, confirmed: true });
+      const fire = () => {
+        apiPost('/api/remote/command', { command: cid, confirmed: true });
+        const ls = document.getElementById('linLimitSlider');
+        const lv = document.getElementById('linLimitVal');
+        const jl = document.getElementById('joySpeedLbl');
+        if (ls) {
+          const cur = Number(ls.value);
+          let next = null;
+          if (cid === 'running_mode' && cur < 1.20) next = 1.80;
+          else if (cid === 'regular_mode' && cur > 0.80) next = 0.60;
+          if (next !== null) {
+            ls.value = String(next);
+            if (lv) lv.textContent = next.toFixed(2);
+            if (jl) jl.textContent = `${next.toFixed(2)} m/s`;
+          }
+        }
+      };
       if (b.dataset.confirm === 'true') withConfirm(b, cid, fire);
       else fire();
     });
@@ -1816,6 +1853,17 @@
   // ------------------------------------------------------------------ Boot
   function animate() {
     requestAnimationFrame(animate);
+    if (chaseCamera && robotRoot && camera && controls) {
+      const { center, dist, yaw } = getRobotFraming();
+      _chaseTarget.copy(center);
+      _chasePos.set(
+        center.x - Math.sin(yaw) * dist * 1.15,
+        center.y + 0.65,
+        center.z - Math.cos(yaw) * dist * 1.15
+      );
+      controls.target.lerp(_chaseTarget, 0.14);
+      camera.position.lerp(_chasePos, 0.10);
+    }
     if (controls) controls.update();
     if (renderer && scene && camera) renderer.render(scene, camera);
   }
