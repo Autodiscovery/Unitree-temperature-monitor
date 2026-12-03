@@ -27,7 +27,7 @@ share/python-wheels/
 PIPFILE.lock
 
 # PyInstaller
-*.manifest
+*.manifestfatal: Could not read from remote repository.
 *.spec
 
 # Installer logs
@@ -146,3 +146,8 @@ cython_debug/
 # Project specific
 *.log
 *.pid
+
+background information/
+CLAUDE.md
+presentation/
+*.pptx

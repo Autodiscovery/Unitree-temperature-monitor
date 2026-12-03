@@ -1,0 +1,341 @@
+{
+ "rows": [
+  {
+   "id": "REQ-001",
+   "shall": "The dashboard shall stream 31-DoF motor temperatures/poses, dual IMU orientation, 18S BMS state, mainboard temps/fans, odometry, and PC2 host health over WebSocket/SSE throttled from up to 500 Hz DDS to 12 Hz \u00b1 1 Hz (\u2264 120 kB/s nominal payload), and provide on-demand head camera MJPEG streaming with zero idle camera polling when 0 viewers are connected.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-001",
+    "ADR-005"
+   ],
+   "code": [
+    "h2_monitor/controller.py",
+    "h2_monitor/server.py",
+    "h2_monitor/transports/sdk2_transport.py",
+    "templates/index_h2.html",
+    "assets/h2_ui/app.js"
+   ],
+   "tests": [
+    "test_http_integration::test_status_catalog_health_and_urdf_endpoints"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-002",
+   "shall": "Every unitree_api command published by the dashboard across sport, arm, voice, motion_switcher, and robot_state shall carry a unique strictly increasing integer header.identity.id, track pending replies, record header.status.code and round-trip latency (ms), and emit a warning event if no response arrives within 2.5 s.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-002"
+   ],
+   "code": [
+    "h2_monitor/safety.py",
+    "h2_monitor/controller.py",
+    "h2_monitor/transports/ros2_transport.py",
+    "h2_monitor/transports/sdk2_transport.py"
+   ],
+   "tests": [
+    "test_api_catalog::test_dynamic_fsm_and_arm_action_discovery_export",
+    "test_http_integration::test_http_fsm_velocity_arm_vui_and_estop_flow",
+    "test_http_integration::test_status_catalog_health_and_urdf_endpoints",
+    "test_safety_interlocks::test_request_tracker_increasing_ids_rtt_and_timeout"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-003",
+   "shall": "The dashboard shall expose the Unitree H2 Sport/Loco API (service \"sport\", API IDs 7001-7008 GET and 7101-7109 SET) including FSM transitions (0 Zero Torque, 1 Damp, 2 Squat, 3 Sit, 4 Locked Stand, 601 Walk/Run, 701/703 Standard Loco, 802 Stand Up, 803 Lie Down), dynamic firmware FSM discovery via API 7008, balance mode (7102), swing/stand height (7103/7104), velocity (7105), arm task (7106), speed mode (7107), punch API (7108), and arm SDK switch (7109).",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-004"
+   ],
+   "code": [
+    "h2_monitor/api_catalog.py",
+    "h2_monitor/controller.py",
+    "h2_monitor/server.py",
+    "templates/index_h2.html",
+    "assets/h2_ui/app.js"
+   ],
+   "tests": [
+    "test_api_catalog::test_dynamic_fsm_and_arm_action_discovery_export",
+    "test_api_catalog::test_sport_api_ids_and_fsm_modes_complete",
+    "test_simulator::test_simulator_sport_fsm_velocity_and_error_codes"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-004",
+   "shall": "The dashboard shall support Arm Action RPCs (service \"arm\", API 7106 IDs 11-27 & 99 Release Arm, plus 7107 GetActionList discovery), Virtual RC sequences on rt/wirelesscontroller (50 Hz active-only, 8-frame zero release tail) for Dance 1-4 (with required floor clearance annotations), Box Out/In, and mode switching, and BrainCo Revo2 6-DoF dexterous hand control (rt/brainco/{left,right}/{cmd,state}) with two-stage Fist wrap.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-004"
+   ],
+   "code": [
+    "h2_monitor/api_catalog.py",
+    "h2_monitor/controller.py",
+    "h2_monitor/transports/sdk2_transport.py",
+    "templates/index_h2.html",
+    "assets/h2_ui/app.js"
+   ],
+   "tests": [
+    "test_api_catalog::test_arm_actions_and_rc_dance_catalog",
+    "test_simulator::test_simulator_arm_voice_motion_switcher_and_fault_injection"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-005",
+   "shall": "The dashboard shall expose H2 VUI audio/lighting controls (service \"voice\": TTS 1001, StopPlay 1004, Get/Set Volume 1005/1006, RGB LED 1010, and rt/audio_msg ASR transcript), Motion Switcher (service \"motion_switcher\": 1001-1003), Robot State service control (service \"robot_state\": 1001, 1003-1006), and an expert Raw API inspector capable of sending arbitrary service/api_id/JSON requests with ID tracking.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "should",
+   "adrs": [
+    "ADR-004"
+   ],
+   "code": [
+    "h2_monitor/api_catalog.py",
+    "h2_monitor/controller.py",
+    "h2_monitor/server.py",
+    "templates/index_h2.html",
+    "assets/h2_ui/app.js"
+   ],
+   "tests": [
+    "test_api_catalog::test_vui_motion_switcher_and_robot_state_apis",
+    "test_simulator::test_simulator_arm_voice_motion_switcher_and_fault_injection"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-006",
+   "shall": "Activating E-Stop (Space key or persistent header button) shall immediately cancel active RC/hand sequences, zero velocity commands, issue StopMove (sport 7105 [0,0,0]), issue compliant Damp (sport 7101 FSM 1) and RC L2+B, and latch estop=True blocking all velocity, stand-up, dance, and zero-torque commands until explicitly released by the operator; only Damp (1), Sit (3), Lie Down (803), and Release Arm (99) shall remain permitted while latched.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-001",
+    "ADR-003"
+   ],
+   "code": [
+    "h2_monitor/safety.py",
+    "h2_monitor/controller.py",
+    "h2_monitor/server.py",
+    "templates/index_h2.html",
+    "assets/h2_ui/app.js"
+   ],
+   "tests": [
+    "test_http_integration::test_http_fsm_velocity_arm_vui_and_estop_flow",
+    "test_safety_interlocks::test_dry_run_mode_allows_readonly_and_blocks_all_hardware_writes",
+    "test_safety_interlocks::test_latched_estop_blocks_unsafe_commands_until_released"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-007",
+   "shall": "Non-emergency FSM and dance transitions shall be refused while the robot is moving (commanded velocity active, measured linear speed > 0.05 m/s, or yaw rate > 0.15 rad/s), and velocity commands shall be refused unless the robot is in an active locomotion FSM ({601, 701, 703} or dynamically discovered locomotion FSMs).",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-003"
+   ],
+   "code": [
+    "h2_monitor/safety.py",
+    "h2_monitor/controller.py"
+   ],
+   "tests": [
+    "test_safety_interlocks::test_motion_gates_fsm_and_posture_gates_velocity"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-008",
+   "shall": "Hazardous commands \u2014 Zero Torque (FSM 0), Lie Down (FSM 803), MotionSwitcher ReleaseMode (1003), Dance 1-4, Box Out/In, and disabling ai_sport \u2014 shall require explicit confirmation (confirmed=true in API and two-click arming in UI within 3.0 s) and be rejected with HTTP 400 if unconfirmed.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-003"
+   ],
+   "code": [
+    "h2_monitor/api_catalog.py",
+    "h2_monitor/safety.py",
+    "h2_monitor/controller.py",
+    "assets/h2_ui/app.js"
+   ],
+   "tests": [
+    "test_http_integration::test_http_fsm_velocity_arm_vui_and_estop_flow",
+    "test_safety_interlocks::test_confirmation_gates_on_hazardous_operations"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-009",
+   "shall": "External FSM updates reported by the robot (e.g. via physical RC controller) shall update the dashboard's active FSM state only after 2 consecutive identical readings and never within 3.0 s of a dashboard-initiated FSM request.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-003"
+   ],
+   "code": [
+    "h2_monitor/safety.py",
+    "h2_monitor/controller.py"
+   ],
+   "tests": [
+    "test_safety_interlocks::test_external_fsm_sync_two_samples_and_blanking"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-010",
+   "shall": "Velocity commands shall be clamped server-side to |vx| \u2264 0.8 m/s, |vy| \u2264 0.4 m/s, |omega| \u2264 0.8 rad/s; a dead-man watchdog shall issue StopMove within 0.4 s of input silence and retry up to 3 times at 0.3 s intervals until confirmed; joystick inputs shall apply a 12 % dead zone and 1.4 expo response curve.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-003"
+   ],
+   "code": [
+    "h2_monitor/safety.py",
+    "h2_monitor/controller.py",
+    "assets/h2_ui/app.js"
+   ],
+   "tests": [
+    "test_safety_interlocks::test_velocity_clamping_deadman_watchdog_and_joystick_curve"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-011",
+   "shall": "Motor thermal alerts shall trigger at \u2265 55 \u00b0C (warn) and \u2265 75 \u00b0C (critical) with 3 \u00b0C clearing hysteresis plus immediate fault flagging on non-zero motorstate bitmasks; 18S BMS alerts shall trigger per pack at \u2264 20 % SoC (warn) and \u2264 10 % SoC (critical) with 2 % clearing hysteresis and warn on cell imbalance \u2265 80 mV.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "should",
+   "adrs": [],
+   "code": [
+    "h2_monitor/safety.py",
+    "h2_monitor/controller.py",
+    "assets/h2_ui/app.js"
+   ],
+   "tests": [
+    "test_safety_interlocks::test_thermal_and_battery_hysteresis_alerts"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-012",
+   "shall": "The backend shall support pluggable transports (sim, ros2, sdk2, auto) behind one safety controller and API catalog, and include a standalone ROS 2 mock H2 robot node (h2_monitor/mock_ros2_robot.py) compatible with localhost ROS 2 / unitree_mujoco testing before physical hardware deployment.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-002"
+   ],
+   "code": [
+    "h2_monitor/transports/base.py",
+    "h2_monitor/transports/sim_transport.py",
+    "h2_monitor/transports/ros2_transport.py",
+    "h2_monitor/transports/sdk2_transport.py",
+    "h2_monitor/mock_ros2_robot.py",
+    "dashboard_3d.py"
+   ],
+   "tests": [
+    "test_http_integration::test_status_catalog_health_and_urdf_endpoints",
+    "test_ros2_transport::test_active_topic_scanner_drops_subscriptions_after_6s_idle",
+    "test_ros2_transport::test_gazebo_sdf_builder_has_31_joints_and_valid_xml",
+    "test_ros2_transport::test_ros2_transport_and_mock_imports",
+    "test_ros2_transport::test_sanitize_cyclonedds_uri_clears_missing_file_and_keeps_valid"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-013",
+   "shall": "The built-in H2 simulator shall process real unitree_api service/api_id requests returning realistic Unitree error codes (7302 invalid FSM, 7303 invalid task, 5202 protected service, 3204 bad params), animate 31-DoF joint poses across FSM modes/gestures/dances/punch, couple motor temperatures and BMS load to motion, and support programmatic fault injection.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-002"
+   ],
+   "code": [
+    "h2_monitor/simulator.py",
+    "h2_monitor/transports/sim_transport.py",
+    "h2_monitor/mock_ros2_robot.py"
+   ],
+   "tests": [
+    "test_simulator::test_simulator_arm_voice_motion_switcher_and_fault_injection",
+    "test_simulator::test_simulator_sport_fsm_velocity_and_error_codes"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-014",
+   "shall": "The H2 web UI shall operate offline with zero external CDN dependencies, remain fully operable across smartphone and desktop viewports (360 px to 2560 px) with zero horizontal page scroll, provide touch-friendly controls (>= 44 px tap targets on coarse pointers, 16 px input font size, sticky header/tab bar, live visualViewport --vvh height tracking, and a touch thumb driving joystick with strafe hold buttons and instant release stop), render the 31-DoF H2 URDF with thermal/fault colors, provide an on-demand Topics Hz monitor (dropping temporary ROS 2 subscriptions within 6 s of inactivity), and maintain a filterable Event Log.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [
+    "ADR-001",
+    "ADR-005"
+   ],
+   "code": [
+    "templates/index_h2.html",
+    "assets/h2_ui/app.css",
+    "assets/h2_ui/app.js",
+    "h2_monitor/transports/ros2_transport.py"
+   ],
+   "tests": [
+    "test_http_integration::test_offline_zero_cdn_and_mobile_touch_css_and_js_syntax",
+    "test_ros2_transport::test_active_topic_scanner_drops_subscriptions_after_6s_idle"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-015",
+   "shall": "Malformed JSON, NaN/Inf floats, out-of-range parameters, unknown API/FSM IDs, and oversized/invalid payloads on all command endpoints shall be rejected cleanly with HTTP 400/error JSON without crashing the server or emitting unsafe robot commands.",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [],
+   "code": [
+    "h2_monitor/api_catalog.py",
+    "h2_monitor/safety.py",
+    "h2_monitor/server.py"
+   ],
+   "tests": [
+    "test_fuzz_and_reliability::test_fuzz_malformed_nan_and_oversized_inputs_rejected_safely"
+   ],
+   "result": "passed"
+  },
+  {
+   "id": "REQ-016",
+   "shall": "Every requirement shall be traced to ADRs, code modules, and @pytest.mark.req tests with 0 traceability flags in CI, accompanied by tuning plots, a static HTML test report, a reliability test plan, and an auto-generated Design Description Document (docs/design/Unitree_H2_Dashboard_DDD.docx).",
+   "verification": "Test",
+   "status": "implemented",
+   "priority": "must",
+   "adrs": [],
+   "code": [
+    "docs/requirements/requirements.yaml",
+    "docs/decisions/ADR-001-custom-hmi-vs-lichtblick-rerun.md",
+    "docs/RELIABILITY.md",
+    "tools/traceability.py",
+    "tools/plot_tuning.py",
+    "tools/test_report.py",
+    "tools/build_ddd.py",
+    ".github/workflows/ci.yml"
+   ],
+   "tests": [
+    "test_engineering_artifacts::test_requirements_adrs_reliability_and_ci_present"
+   ],
+   "result": "passed"
+  }
+ ],
+ "flags": []
+}
