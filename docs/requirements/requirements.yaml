@@ -1,0 +1,173 @@
+# Unitree H2 3D Status & Command Console — System Requirements
+#
+# Rules (CLAUDE.md §3): measurable (units, thresholds, conditions); never edit silently —
+# log every change in CHANGELOG.md and bump `rev`. Tests reference these IDs with
+# @pytest.mark.req("REQ-NNN"); tools/traceability.py builds the matrix.
+#
+# verification: Test | Analysis | Inspection | Demonstration
+# priority:     must | should | could
+# status:       proposed | accepted | implemented | verified (= passed on hardware)
+
+schema_version: 1
+project: Unitree H2 3D Status & Command Console
+requirements:
+
+  # ---------------------------------------------------------------- telemetry & streaming
+  - id: REQ-001
+    rev: 1
+    shall: The dashboard shall stream 31-DoF motor temperatures/poses, dual IMU orientation, 18S BMS state, mainboard temps/fans, odometry, and PC2 host health over WebSocket/SSE throttled from up to 500 Hz DDS to 12 Hz ± 1 Hz (≤ 120 kB/s nominal payload), and provide on-demand head camera MJPEG streaming with zero idle camera polling when 0 viewers are connected.
+    rationale: Keep browser rendering smooth and LAN/Wi-Fi overhead bounded while monitoring a 31-DoF humanoid.
+    source: Existing H2 monitor baseline; CLAUDE.md §1
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- request/response tracking
+  - id: REQ-002
+    rev: 1
+    shall: Every unitree_api command published by the dashboard across sport, arm, voice, motion_switcher, and robot_state shall carry a unique strictly increasing integer header.identity.id, track pending replies, record header.status.code and round-trip latency (ms), and emit a warning event if no response arrives within 2.5 s.
+    rationale: Prevent silent fire-and-forget failures and enable correlation of robot rejections with operator actions.
+    source: A2-W ADR-018; cmd_vel_bridge.py pattern
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- H2 Sport / Loco API
+  - id: REQ-003
+    rev: 1
+    shall: The dashboard shall expose the Unitree H2 Sport/Loco API (service "sport", API IDs 7001-7008 GET and 7101-7109 SET) including FSM transitions (0 Zero Torque, 1 Damp, 2 Squat, 3 Sit, 4 Locked Stand, 601 Walk/Run, 701/703 Standard Loco, 802 Stand Up, 803 Lie Down), dynamic firmware FSM discovery via API 7008, balance mode (7102), swing/stand height (7103/7104), velocity (7105), arm task (7106), speed mode (7107), punch API (7108), and arm SDK switch (7109).
+    rationale: Expose full H2 mobility and posture control by verified Unitree API IDs rather than raw RC packets alone.
+    source: unitree_sdk2 h2_loco_api.hpp; H2-development-guide
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- Arm actions, Dance/RC, BrainCo hands
+  - id: REQ-004
+    rev: 1
+    shall: The dashboard shall support Arm Action RPCs (service "arm", API 7106 IDs 11-27 & 99 Release Arm, plus 7107 GetActionList discovery), Virtual RC sequences on rt/wirelesscontroller (50 Hz active-only, 8-frame zero release tail) for Dance 1-4 (with required floor clearance annotations), Box Out/In, and mode switching, and BrainCo Revo2 6-DoF dexterous hand control (rt/brainco/{left,right}/{cmd,state}) with two-stage Fist wrap.
+    rationale: Provide unified full-body, gesture, dance, and dexterous manipulation control from one operator station.
+    source: H2 RC reference card v1.0.3.1; g1_arm_action_api.py; BrainCo hand service
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- VUI, MotionSwitcher, RobotState, Raw API
+  - id: REQ-005
+    rev: 1
+    shall: 'The dashboard shall expose H2 VUI audio/lighting controls (service "voice": TTS 1001, StopPlay 1004, Get/Set Volume 1005/1006, RGB LED 1010, and rt/audio_msg ASR transcript), Motion Switcher (service "motion_switcher": 1001-1003), Robot State service control (service "robot_state": 1001, 1003-1006), and an expert Raw API inspector capable of sending arbitrary service/api_id/JSON requests with ID tracking.'
+    rationale: Enable complete system diagnostics, voice/LED feedback, and developer experimentation without SSH scripts.
+    source: H2-development-guide VuiClient & RobotStateClient; motion_switcher_api.py
+    verification: Test
+    priority: should
+    status: implemented
+
+  # ---------------------------------------------------------------- Safety: Latched E-Stop
+  - id: REQ-006
+    rev: 1
+    shall: Activating E-Stop (Space key or persistent header button) shall immediately cancel active RC/hand sequences, zero velocity commands, issue StopMove (sport 7105 [0,0,0]), issue compliant Damp (sport 7101 FSM 1) and RC L2+B, and latch estop=True blocking all velocity, stand-up, dance, and zero-torque commands until explicitly released by the operator; only Damp (1), Sit (3), Lie Down (803), and Release Arm (99) shall remain permitted while latched.
+    rationale: Unlike wheeled robots, cutting torque on a standing humanoid causes an uncontrolled collapse (ISO/CD 25785-1); compliant damping is the primary safe stop.
+    source: ISO 10218:2025; ISO/CD 25785-1; A2-W ADR-018
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- Safety: Motion-gated FSM & Posture-blocks-velocity
+  - id: REQ-007
+    rev: 1
+    shall: Non-emergency FSM and dance transitions shall be refused while the robot is moving (commanded velocity active, measured linear speed > 0.05 m/s, or yaw rate > 0.15 rad/s), and velocity commands shall be refused unless the robot is in an active locomotion FSM ({601, 701, 703} or dynamically discovered locomotion FSMs).
+    rationale: Prevent abrupt falls caused by posture switches mid-stride or driving commands while sitting/damped/locked.
+    source: A2-W REQ-032; H2 high-level locomotion FSM specification
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- Safety: Confirmation gates
+  - id: REQ-008
+    rev: 1
+    shall: Hazardous commands — Zero Torque (FSM 0), Lie Down (FSM 803), MotionSwitcher ReleaseMode (1003), Dance 1-4, Box Out/In, and disabling ai_sport — shall require explicit confirmation (confirmed=true in API and two-click arming in UI within 3.0 s) and be rejected with HTTP 400 if unconfirmed.
+    rationale: Prevent accidental single-click drops, high-clearance motions, or loss of balance controller.
+    source: ISO/CD 25785-1; operator safety review
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- Safety: External FSM 2-sample sync
+  - id: REQ-009
+    rev: 1
+    shall: External FSM updates reported by the robot (e.g. via physical RC controller) shall update the dashboard's active FSM state only after 2 consecutive identical readings and never within 3.0 s of a dashboard-initiated FSM request.
+    rationale: Avoid race conditions where stale telemetry immediately after a dashboard button press unblocks or misstates posture.
+    source: A2-W REQ-033
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- Safety: Velocity clamp, deadman, joystick shaping
+  - id: REQ-010
+    rev: 1
+    shall: Velocity commands shall be clamped server-side to |vx| ≤ 0.8 m/s, |vy| ≤ 0.4 m/s, |omega| ≤ 0.8 rad/s; a dead-man watchdog shall issue StopMove within 0.4 s of input silence and retry up to 3 times at 0.3 s intervals until confirmed; joystick inputs shall apply a 12 % dead zone and 1.4 expo response curve.
+    rationale: Guarantee bounded speed and rapid automatic stopping over lossy Wi-Fi links.
+    source: A2-W REQ-030; cmd_vel_bridge.py
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- Safety: Thermal & BMS hysteresis alerts
+  - id: REQ-011
+    rev: 1
+    shall: Motor thermal alerts shall trigger at ≥ 55 °C (warn) and ≥ 75 °C (critical) with 3 °C clearing hysteresis plus immediate fault flagging on non-zero motorstate bitmasks; 18S BMS alerts shall trigger per pack at ≤ 20 % SoC (warn) and ≤ 10 % SoC (critical) with 2 % clearing hysteresis and warn on cell imbalance ≥ 80 mV.
+    rationale: Early thermal and battery warning prevents mid-walk brownouts and actuator damage; hysteresis stops alert flicker.
+    source: A2-W REQ-036; H2 motor/BMS specifications
+    verification: Test
+    priority: should
+    status: implemented
+
+  # ---------------------------------------------------------------- Pluggable Transports & ROS2 Mock
+  - id: REQ-012
+    rev: 1
+    shall: The backend shall support pluggable transports (sim, ros2, sdk2, auto) behind one safety controller and API catalog, and include a standalone ROS 2 mock H2 robot node (h2_monitor/mock_ros2_robot.py) compatible with localhost ROS 2 / unitree_mujoco testing before physical hardware deployment.
+    rationale: Allow identical dashboard logic and safety verification in simulation, ROS 2 workspaces, and on-robot PC2.
+    source: User requirement; A2-W REQ-061
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- Closed-loop H2 Simulator
+  - id: REQ-013
+    rev: 1
+    shall: The built-in H2 simulator shall process real unitree_api service/api_id requests returning realistic Unitree error codes (7302 invalid FSM, 7303 invalid task, 5202 protected service, 3204 bad params), animate 31-DoF joint poses across FSM modes/gestures/dances/punch, couple motor temperatures and BMS load to motion, and support programmatic fault injection.
+    rationale: Enable thorough pre-hardware verification of every dashboard button, error path, and safety reaction.
+    source: User requirement; CLAUDE.md §5
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- Responsive Offline UI & Topics Tab
+  - id: REQ-014
+    rev: 1
+    shall: The H2 web UI shall operate offline with zero external CDN dependencies, remain fully operable across smartphone and desktop viewports (360 px to 2560 px) with zero horizontal page scroll, provide touch-friendly controls (>= 44 px tap targets on coarse pointers, 16 px input font size, sticky header/tab bar, live visualViewport --vvh height tracking, and a touch thumb driving joystick with strafe hold buttons and instant release stop), render the 31-DoF H2 URDF with thermal/fault colors, provide an on-demand Topics Hz monitor (dropping temporary ROS 2 subscriptions within 6 s of inactivity), and maintain a filterable Event Log.
+    rationale: Field operators control and monitor the robot from phones outdoors as well as laptops indoors on isolated robot networks without internet access.
+    source: User request; A2-W REQ-034, REQ-037; existing H2 offline assets
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- Fuzz & Input Robustness
+  - id: REQ-015
+    rev: 1
+    shall: Malformed JSON, NaN/Inf floats, out-of-range parameters, unknown API/FSM IDs, and oversized/invalid payloads on all command endpoints shall be rejected cleanly with HTTP 400/error JSON without crashing the server or emitting unsafe robot commands.
+    rationale: Guard safety-critical robot endpoints against client bugs and interface fuzzing.
+    source: CLAUDE.md §5; A2-W RELIABILITY.md §6
+    verification: Test
+    priority: must
+    status: implemented
+
+  # ---------------------------------------------------------------- Engineering Traceability & DDD
+  - id: REQ-016
+    rev: 1
+    shall: Every requirement shall be traced to ADRs, code modules, and @pytest.mark.req tests with 0 traceability flags in CI, accompanied by tuning plots, a static HTML test report, a reliability test plan, and an auto-generated Design Description Document (docs/design/Unitree_H2_Dashboard_DDD.docx).
+    rationale: Maintain auditability, reproducibility, and engineering rigor across commits.
+    source: CLAUDE.md §3, §5, §6
+    verification: Test
+    priority: must
+    status: implemented

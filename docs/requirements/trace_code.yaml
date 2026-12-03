@@ -1,0 +1,84 @@
+# Maps each requirement ID to implementing repository paths (verified by tools/traceability.py)
+REQ-001:
+  - h2_monitor/controller.py
+  - h2_monitor/server.py
+  - h2_monitor/transports/sdk2_transport.py
+  - templates/index_h2.html
+  - assets/h2_ui/app.js
+REQ-002:
+  - h2_monitor/safety.py
+  - h2_monitor/controller.py
+  - h2_monitor/transports/ros2_transport.py
+  - h2_monitor/transports/sdk2_transport.py
+REQ-003:
+  - h2_monitor/api_catalog.py
+  - h2_monitor/controller.py
+  - h2_monitor/server.py
+  - templates/index_h2.html
+  - assets/h2_ui/app.js
+REQ-004:
+  - h2_monitor/api_catalog.py
+  - h2_monitor/controller.py
+  - h2_monitor/transports/sdk2_transport.py
+  - templates/index_h2.html
+  - assets/h2_ui/app.js
+REQ-005:
+  - h2_monitor/api_catalog.py
+  - h2_monitor/controller.py
+  - h2_monitor/server.py
+  - templates/index_h2.html
+  - assets/h2_ui/app.js
+REQ-006:
+  - h2_monitor/safety.py
+  - h2_monitor/controller.py
+  - h2_monitor/server.py
+  - templates/index_h2.html
+  - assets/h2_ui/app.js
+REQ-007:
+  - h2_monitor/safety.py
+  - h2_monitor/controller.py
+REQ-008:
+  - h2_monitor/api_catalog.py
+  - h2_monitor/safety.py
+  - h2_monitor/controller.py
+  - assets/h2_ui/app.js
+REQ-009:
+  - h2_monitor/safety.py
+  - h2_monitor/controller.py
+REQ-010:
+  - h2_monitor/safety.py
+  - h2_monitor/controller.py
+  - assets/h2_ui/app.js
+REQ-011:
+  - h2_monitor/safety.py
+  - h2_monitor/controller.py
+  - assets/h2_ui/app.js
+REQ-012:
+  - h2_monitor/transports/base.py
+  - h2_monitor/transports/sim_transport.py
+  - h2_monitor/transports/ros2_transport.py
+  - h2_monitor/transports/sdk2_transport.py
+  - h2_monitor/mock_ros2_robot.py
+  - dashboard_3d.py
+REQ-013:
+  - h2_monitor/simulator.py
+  - h2_monitor/transports/sim_transport.py
+  - h2_monitor/mock_ros2_robot.py
+REQ-014:
+  - templates/index_h2.html
+  - assets/h2_ui/app.css
+  - assets/h2_ui/app.js
+  - h2_monitor/transports/ros2_transport.py
+REQ-015:
+  - h2_monitor/api_catalog.py
+  - h2_monitor/safety.py
+  - h2_monitor/server.py
+REQ-016:
+  - docs/requirements/requirements.yaml
+  - docs/decisions/ADR-001-custom-hmi-vs-lichtblick-rerun.md
+  - docs/RELIABILITY.md
+  - tools/traceability.py
+  - tools/plot_tuning.py
+  - tools/test_report.py
+  - tools/build_ddd.py
+  - .github/workflows/ci.yml
