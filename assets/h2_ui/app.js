@@ -360,22 +360,67 @@
     return { links, joints };
   }
 
+  const _camBox = new THREE.Box3();
+  const _camCenter = new THREE.Vector3();
+  const _camSize = new THREE.Vector3();
+
+  function getRobotFraming() {
+    let center = _camCenter.set(0, 0.92, 0);
+    let size = _camSize.set(0.7, 1.82, 0.5);
+    const yaw = robotRoot ? robotRoot.rotation.y : 0;
+    if (robotRoot && Object.keys(linkMeshes).length > 0) {
+      robotRoot.updateMatrixWorld(true);
+      _camBox.setFromObject(robotRoot);
+      if (!_camBox.isEmpty()) {
+        _camBox.getCenter(center);
+        _camBox.getSize(size);
+      }
+    }
+    const aspect = camera ? Math.max(0.4, camera.aspect || 1) : 1.33;
+    const vFov = THREE.MathUtils.degToRad(camera ? camera.fov : 44);
+    const hFov = 2 * Math.atan(Math.tan(vFov / 2) * aspect);
+    const fitV = (Math.max(size.y, 0.9) * 0.65) / Math.tan(vFov / 2);
+    const fitH = (Math.max(size.x, size.z, 0.7) * 0.72) / Math.tan(hFov / 2);
+    const dist = Math.max(2.15, fitV, fitH);
+    return { center: center.clone(), size: size.clone(), dist, yaw };
+  }
+
   function setCameraPreset(preset) {
     if (!camera || !controls) return;
+    const { center, size, dist, yaw } = getRobotFraming();
+    const fx = Math.sin(yaw);
+    const fz = Math.cos(yaw);
+    const rx = Math.cos(yaw);
+    const rz = -Math.sin(yaw);
+
+    camera.up.set(0, 1, 0);
+    controls.target.copy(center);
+
     if (preset === 'front') {
-      camera.position.set(0.0, 1.15, 2.35);
-      controls.target.set(0, 0.92, 0);
+      camera.position.set(center.x + fx * dist, center.y + 0.12, center.z + fz * dist);
     } else if (preset === 'side') {
-      camera.position.set(2.35, 1.15, 0.0);
-      controls.target.set(0, 0.92, 0);
+      camera.position.set(center.x + rx * dist, center.y + 0.12, center.z + rz * dist);
     } else if (preset === 'top') {
-      camera.position.set(0.0, 2.8, 0.35);
-      controls.target.set(0, 0.92, 0);
+      const topDist = Math.max(
+        2.4,
+        (Math.max(size.x, size.z, 0.9) * 1.15) / Math.tan(THREE.MathUtils.degToRad(camera.fov) / 2)
+      );
+      camera.position.set(center.x + fx * 0.02, center.y + topDist, center.z + fz * 0.02);
     } else {
-      camera.position.set(1.55, 1.25, 2.15);
-      controls.target.set(0, 0.92, 0);
+      const dx = 0.56 * rx + 0.80 * fx;
+      const dz = 0.56 * rz + 0.80 * fz;
+      const norm = Math.hypot(dx, dz) || 1;
+      camera.position.set(
+        center.x + (dx / norm) * dist * 1.08,
+        center.y + 0.28,
+        center.z + (dz / norm) * dist * 1.08
+      );
     }
     controls.update();
+
+    document.querySelectorAll('[data-cam-preset]').forEach((b) => {
+      b.classList.toggle('active', preset !== 'reset' && b.dataset.camPreset === preset);
+    });
   }
 
   function resizeViewport() {
@@ -535,6 +580,7 @@
     const ls = document.getElementById('loadingScreen');
     if (ls) ls.classList.add('done');
     groundRobotToFloor();
+    setCameraPreset('reset');
   }
 
   function groundRobotToFloor() {
@@ -1489,6 +1535,10 @@
     document.getElementById('toggleAutoRotBtn').addEventListener('click', function () {
       controls.autoRotate = !controls.autoRotate;
       this.classList.toggle('active', controls.autoRotate);
+      if (controls.autoRotate) {
+        controls.target.copy(getRobotFraming().center);
+        controls.update();
+      }
     });
     document.getElementById('motorFilterRow').addEventListener('click', (e) => {
       const b = e.target.closest('[data-mgroup]');
