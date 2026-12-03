@@ -1656,35 +1656,80 @@
     const camPopup = document.getElementById('cameraPopup');
     const camImg = document.getElementById('cameraStreamImg');
     const camOverlay = document.getElementById('camOverlayMsg');
+    const camOverlayText = document.getElementById('camOverlayText');
+    const camMetaText = document.getElementById('camMetaText');
+    const camLiveDot = document.getElementById('camLiveDot');
+    let camInfoTimer = null;
+
+    const refreshCamMeta = async () => {
+      try {
+        const info = await fetch('/api/camera/info').then((r) => r.json());
+        if (camLiveDot) {
+          camLiveDot.classList.toggle('ok', !!info.available);
+          camLiveDot.classList.toggle('warn', !info.available);
+        }
+        if (camMetaText) {
+          if (info.available && info.width && info.height) {
+            const fps = Number(info.fps || 0).toFixed(1);
+            const src = info.source ? ` · ${info.source}` : '';
+            camMetaText.textContent = `${info.width}×${info.height} · ${fps} fps${src}`;
+          } else {
+            camMetaText.textContent = info.error || 'Waiting...';
+          }
+        }
+      } catch (_) {}
+    };
+
+    const stopCamMeta = () => {
+      if (camInfoTimer) {
+        clearInterval(camInfoTimer);
+        camInfoTimer = null;
+      }
+    };
+
     const startCam = () => {
       if (cameraPaused) return;
       const fps = document.getElementById('camFpsSelect').value || '15';
+      if (camOverlayText) camOverlayText.textContent = 'Connecting to head camera...';
       camOverlay.classList.remove('hidden');
       camImg.src = `/api/camera/stream?fps=${fps}&t=${Date.now()}`;
+      refreshCamMeta();
+      stopCamMeta();
+      camInfoTimer = setInterval(refreshCamMeta, 1500);
     };
     camImg.addEventListener('load', () => camOverlay.classList.add('hidden'));
     camImg.addEventListener('error', () => {
       camOverlay.classList.remove('hidden');
-      document.getElementById('camOverlayText').textContent = 'Camera stream unavailable (simulation or videohub offline).';
+      if (camOverlayText) camOverlayText.textContent = 'Camera stream unavailable (simulation or videohub offline).';
+      if (camLiveDot) {
+        camLiveDot.classList.remove('ok');
+        camLiveDot.classList.add('warn');
+      }
     });
     document.getElementById('cameraToggleBtn').addEventListener('click', () => {
       cameraOpen = !cameraOpen;
       camPopup.classList.toggle('open', cameraOpen);
       document.getElementById('cameraToggleBtn').classList.toggle('active', cameraOpen);
       if (cameraOpen) startCam();
-      else camImg.removeAttribute('src');
+      else {
+        stopCamMeta();
+        camImg.removeAttribute('src');
+      }
     });
     document.getElementById('camCloseBtn').addEventListener('click', () => {
       cameraOpen = false;
       camPopup.classList.remove('open');
       document.getElementById('cameraToggleBtn').classList.remove('active');
+      stopCamMeta();
       camImg.removeAttribute('src');
     });
     document.getElementById('camPauseBtn').addEventListener('click', function () {
       cameraPaused = !cameraPaused;
       this.textContent = cameraPaused ? 'Resume' : 'Pause';
-      if (cameraPaused) camImg.removeAttribute('src');
-      else startCam();
+      if (cameraPaused) {
+        stopCamMeta();
+        camImg.removeAttribute('src');
+      } else startCam();
     });
     document.getElementById('camFpsSelect').addEventListener('change', () => { if (cameraOpen && !cameraPaused) startCam(); });
     document.getElementById('camSnapshotBtn').addEventListener('click', () => { window.open('/api/camera/snapshot?download=1', '_blank'); });

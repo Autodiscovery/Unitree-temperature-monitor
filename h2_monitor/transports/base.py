@@ -92,7 +92,31 @@ class BaseTransport(ABC):
         }
 
     def stream_camera(self, target_fps: float = 15.0):
-        return iter(())
+        target_fps = max(1.0, min(25.0, float(target_fps)))
+        interval = 1.0 / target_fps
+        stop_ev = getattr(self, "_stop_ev", None)
+        while not (stop_ev is not None and stop_ev.is_set()):
+            t0 = time.monotonic()
+            frame = self.get_camera_frame(max_age=interval * 0.75)
+            if frame is not None:
+                yield (
+                    b"--frame\r\nContent-Type: image/jpeg\r\nContent-Length: "
+                    + str(len(frame)).encode("ascii")
+                    + b"\r\n\r\n"
+                    + frame
+                    + b"\r\n"
+                )
+                sleep_for = interval - (time.monotonic() - t0)
+                if sleep_for > 0:
+                    if stop_ev is not None:
+                        stop_ev.wait(sleep_for)
+                    else:
+                        time.sleep(sleep_for)
+            else:
+                if stop_ev is not None:
+                    stop_ev.wait(0.25)
+                else:
+                    time.sleep(0.25)
 
     def get_topics(self, touch_active: bool = False) -> dict[str, Any]:
         return {"reference": [], "active": [], "transport": self.name}

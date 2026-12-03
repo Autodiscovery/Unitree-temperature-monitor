@@ -107,3 +107,19 @@ def test_sim_camera_snapshot_returns_jpeg(sim_client):
     r = client.get("/api/camera/snapshot")
     assert r.status_code == 200
     assert r.data.startswith(b"\xff\xd8")
+
+
+@pytest.mark.req("REQ-012")
+def test_sim_camera_stream_yields_mjpeg_frames(sim_client):
+    """Simulation mode yields multipart MJPEG frames on /api/camera/stream."""
+    client, _ = sim_client
+    r = client.get("/api/camera/stream?fps=15", buffered=False)
+    try:
+        assert r.status_code == 200
+        assert "multipart/x-mixed-replace" in r.content_type
+        chunk = next(r.response)
+        assert b"--frame\r\n" in chunk
+        assert b"Content-Type: image/jpeg" in chunk
+        assert b"\xff\xd8" in chunk
+    finally:
+        r.close()
