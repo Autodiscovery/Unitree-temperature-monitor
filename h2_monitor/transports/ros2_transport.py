@@ -8,9 +8,25 @@ from __future__ import annotations
 
 import json
 import math
+import os
 import time
 from threading import Event, Lock, Thread
 from typing import Any, Callable
+
+
+def sanitize_cyclonedds_uri() -> str | None:
+    """Clear CYCLONEDDS_URI if it points to a nonexistent file:// XML path.
+
+    Prevents rmw_cyclonedds_cpp domain-creation failures when a parent shell
+    exports a stale CycloneDDS XML path from another workspace.
+    """
+    uri = os.environ.get("CYCLONEDDS_URI", "").strip()
+    if uri.startswith("file://"):
+        path = uri[7:]
+        if not os.path.isfile(path):
+            os.environ.pop("CYCLONEDDS_URI", None)
+            return f"Cleared missing CYCLONEDDS_URI file path: {path}"
+    return None
 
 from config_h2 import MOTOR_NAMES, MOTOR_TO_MESH, NUM_MOTORS
 from ..api_catalog import SERVICES
@@ -193,6 +209,9 @@ class Ros2Transport(BaseTransport):
     def start(self) -> None:
         if rclpy is None:
             raise RuntimeError("rclpy is not available; source ROS 2 or use --transport sim/sdk2")
+        warn = sanitize_cyclonedds_uri()
+        if warn:
+            self.log(warn, "warn")
         if not rclpy.ok():
             rclpy.init(domain_id=self.domain_id)
             self._owns_rclpy = True

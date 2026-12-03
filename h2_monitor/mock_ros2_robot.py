@@ -17,6 +17,7 @@ import time
 
 from .api_catalog import SERVICES
 from .simulator import H2Simulator
+from .transports.ros2_transport import sanitize_cyclonedds_uri
 
 
 def main() -> None:
@@ -36,6 +37,10 @@ def main() -> None:
         from unitree_api.msg import Request as UnitreeRequest, Response as UnitreeResponse
     except ImportError:
         UnitreeRequest = UnitreeResponse = None
+
+    warn = sanitize_cyclonedds_uri()
+    if warn:
+        print(f"[h2_mock_robot] WARN: {warn}", file=sys.stderr, flush=True)
 
     rclpy.init(domain_id=args.domain, signal_handler_options=SignalHandlerOptions.NO)
     for sig in (signal.SIGINT, signal.SIGTERM):

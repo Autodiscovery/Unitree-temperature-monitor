@@ -1,6 +1,7 @@
 """ROS 2 transport and on-demand ActiveTopicScanner tests."""
 from __future__ import annotations
 
+import os
 import types
 import pytest
 
@@ -61,3 +62,24 @@ def test_ros2_transport_and_mock_imports():
 
     tr = r2t.Ros2Transport(domain_id=42)
     assert tr.name == "ros2" and tr.domain_id == 42
+
+
+@pytest.mark.req("REQ-012")
+def test_sanitize_cyclonedds_uri_clears_missing_file_and_keeps_valid(monkeypatch, tmp_path):
+    """Missing file:// CYCLONEDDS_URI is cleared with warning; valid file:// and inline XML are kept."""
+    missing = tmp_path / "missing_cyclonedds.xml"
+    monkeypatch.setenv("CYCLONEDDS_URI", f"file://{missing}")
+    warn = r2t.sanitize_cyclonedds_uri()
+    assert warn is not None and "missing_cyclonedds.xml" in warn
+    assert "CYCLONEDDS_URI" not in os.environ
+
+    inline_xml = "<CycloneDDS><Domain><General/></Domain></CycloneDDS>"
+    monkeypatch.setenv("CYCLONEDDS_URI", inline_xml)
+    assert r2t.sanitize_cyclonedds_uri() is None
+    assert os.environ.get("CYCLONEDDS_URI") == inline_xml
+
+    valid_xml = tmp_path / "cyclonedds.xml"
+    valid_xml.write_text("<CycloneDDS/>", encoding="utf-8")
+    monkeypatch.setenv("CYCLONEDDS_URI", f"file://{valid_xml}")
+    assert r2t.sanitize_cyclonedds_uri() is None
+    assert os.environ.get("CYCLONEDDS_URI") == f"file://{valid_xml}"
