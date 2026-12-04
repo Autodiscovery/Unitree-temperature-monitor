@@ -24,7 +24,7 @@ import struct
 import subprocess
 import sys
 import time
-from threading import Event, Lock, Thread
+from threading import Event, Lock, Thread, current_thread
 
 from flask import Flask, Response, jsonify, render_template, request, send_from_directory
 from flask_socketio import SocketIO
@@ -683,7 +683,12 @@ class RemoteControlManager:
         return True
 
     def trigger_estop(self):
-        """Immediately cancel holds, zero sticks, send L2+B on RC, and call LocoClient.Damp()."""
+        """Immediately cancel holds, zero sticks, stop demos, send L2+B on RC, and call LocoClient.Damp()."""
+        if "face_track_demo" in globals() and face_track_demo is not None:
+            try:
+                face_track_demo.stop(immediate=True)
+            except Exception:
+                pass
         self.zero_sticks()
         self.set_raw_keys([])
         result = self.trigger_command("damping", transport="rc")
@@ -1232,6 +1237,706 @@ class BrainCoHandManager:
 remote_manager = RemoteControlManager()
 hand_manager = BrainCoHandManager()
 
+
+# ---------------------------------------------------------------------------
+# Seated Unitree H2 Neck Face-Tracking Demo Mode (Development Mode / LowCmd)
+# ---------------------------------------------------------------------------
+class NeckFaceTrackDemo:
+    """Seated H2 demo mode: powers ONLY the 2 neck motors (29: head_pitch, 30: head_yaw)
+    over rt/lowcmd while in Development Mode and tracks detected faces from the H2 head camera.
+
+    All other 29 joints (legs 0..11, waist 12..14, arms 15..28) remain passive (mode=0, kp=0, kd=0).
+    """
+
+    NECK_PITCH_SLOT = 29
+    NECK_YAW_SLOT = 30
+    H2_NUM_MOTORS = 31
+
+    # Soft limits strictly inside H2.urdf limits (pitch [-0.5236, 0.83775], yaw [-1.7453, 1.7453])
+    PITCH_MIN = -0.44
+    PITCH_MAX = 0.58
+    YAW_MIN = -1.15
+    YAW_MAX = 1.15
+
+    NEUTRAL_PITCH = -0.05
+    NEUTRAL_YAW = 0.0
+
+    NECK_KP = 24.0
+    NECK_KD = 1.2
+    DEADZONE = 0.08
+    BASE_YAW_GAIN = 1.10
+    BASE_PITCH_GAIN = 0.75
+    MAX_YAW_SPEED = 0.80
+    MAX_PITCH_SPEED = 0.55
+
+    def __init__(self):
+        self._lock = Lock()
+        self._running = False
+        self._stop_event = Event()
+        self._immediate_stop = False
+        self._ctrl_thread = None
+        self._vision_thread = None
+
+        self._pub = None
+        self._lowcmd_ctor = None
+        self._crc = None
+        self._cascade = None
+        self._cascade_error = None
+
+        self._phase = "idle"  # idle | lifting | tracking | searching | centering | releasing
+        self._error = None
+        self._target_pitch = self.NEUTRAL_PITCH
+        self._target_yaw = self.NEUTRAL_YAW
+        self._actual_pitch = None
+        self._actual_yaw = None
+
+        # Face detection state (normalized coords in [0, 1], error in [-1, +1])
+        self._faces = []
+        self._tracked_face = None
+        self._last_face_ts = 0.0
+        self._smooth_err_x = 0.0
+        self._smooth_err_y = 0.0
+        self._detector_fps = 0.0
+        self._preview_viewers = 0
+
+        # Tunable options
+        self._speed_scale = 1.0
+        self._return_to_center = True
+        self._invert_yaw = False
+        self._invert_pitch = False
+        self._center_requested = False
+
+    def _ensure_cascade(self):
+        if self._cascade is not None:
+            return self._cascade
+        try:
+            import cv2
+
+            cascade_path = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_alt2.xml")
+            if not os.path.isfile(cascade_path):
+                cascade_path = os.path.join(cv2.data.haarcascades, "haarcascade_frontalface_default.xml")
+            clf = cv2.CascadeClassifier(cascade_path)
+            if clf.empty():
+                self._cascade_error = f"Failed to load Haar cascade: {cascade_path}"
+                return None
+            self._cascade = clf
+            self._cascade_error = None
+            return clf
+        except Exception as exc:
+            self._cascade_error = f"OpenCV face detector unavailable: {exc}"
+            return None
+
+    def _ensure_lowcmd_publisher(self):
+        if SIMULATE_MODE:
+            return True
+        if self._pub is not None and self._lowcmd_ctor is not None and self._crc is not None:
+            return True
+        try:
+            from unitree_sdk2py.core.channel import ChannelPublisher
+            from unitree_sdk2py.idl.default import unitree_hg_msg_dds__LowCmd_
+            from unitree_sdk2py.idl.unitree_hg.msg.dds_ import LowCmd_
+            from unitree_sdk2py.utils.crc import CRC
+
+            crc = CRC()
+            if self._pub is None:
+                pub = ChannelPublisher("rt/lowcmd", LowCmd_)
+                pub.Init()
+                self._pub = pub
+            self._lowcmd_ctor = unitree_hg_msg_dds__LowCmd_
+            self._crc = crc
+            return True
+        except Exception as exc:
+            with self._lock:
+                self._error = f"Failed to initialize rt/lowcmd publisher: {exc}"
+            return False
+
+    def _extract_neck_positions(self, temps):
+        pitch = None
+        yaw = None
+        for m in temps or ():
+            mid = m.get("motor_id")
+            if mid == self.NECK_PITCH_SLOT:
+                pitch = m.get("position")
+            elif mid == self.NECK_YAW_SLOT:
+                yaw = m.get("position")
+        return pitch, yaw
+
+    def _read_neck_state(self):
+        """Read current measured (pitch, yaw, mode_machine, age_s) from live LowState."""
+        with data_lock:
+            temps = motor_data.get("temperatures") or []
+            meta = robot_status.get("lowstate_meta") or {}
+            mode_machine = meta.get("mode_machine")
+            age = (time.time() - _last_lowstate_ts) if _last_lowstate_ts > 0 else None
+            pitch, yaw = self._extract_neck_positions(temps)
+        return pitch, yaw, mode_machine, age
+
+    def _check_dev_mode(self):
+        """Verify H2 is currently in Development Mode (motion control released)."""
+        if SIMULATE_MODE:
+            with data_lock:
+                mm = robot_status.get("motion_mode") or {}
+                return bool(mm.get("is_dev_mode"))
+        with _msc_lock:
+            msc = _ensure_msc_client()
+            if msc is None:
+                return False
+            try:
+                code, res = msc.CheckMode()
+            except Exception:
+                return False
+        if code != 0 or not isinstance(res, dict):
+            return False
+        raw_name = res.get("name", "") or ""
+        is_dev = not bool(raw_name)
+        with data_lock:
+            prev_mm = robot_status.get("motion_mode") or {}
+            robot_status["motion_mode"] = {
+                "name": "Developer / Released" if is_dev else raw_name,
+                "raw_name": raw_name,
+                "form": str(res.get("form", "")),
+                "fsm_id": None if is_dev else prev_mm.get("fsm_id"),
+                "fsm_name": "Low-Level / Idle" if is_dev else prev_mm.get("fsm_name"),
+                "is_dev_mode": is_dev,
+                "source": "motion_switcher",
+            }
+        return is_dev
+
+    def _write_neck_cmd(self, mode_machine: int, pitch: float, yaw: float, kp: float, kd: float, active: bool):
+        if SIMULATE_MODE or self._pub is None or self._lowcmd_ctor is None or self._crc is None:
+            return
+        msg = self._lowcmd_ctor()
+        msg.mode_pr = 0
+        msg.mode_machine = int(mode_machine or 0)
+        for i in range(self.H2_NUM_MOTORS):
+            mc = msg.motor_cmd[i]
+            mc.mode = 0
+            mc.q = 0.0
+            mc.dq = 0.0
+            mc.tau = 0.0
+            mc.kp = 0.0
+            mc.kd = 0.0
+        if active:
+            for slot, q_val in ((self.NECK_PITCH_SLOT, pitch), (self.NECK_YAW_SLOT, yaw)):
+                mc = msg.motor_cmd[slot]
+                mc.mode = 1
+                mc.q = float(q_val)
+                mc.dq = 0.0
+                mc.tau = 0.0
+                mc.kp = float(kp)
+                mc.kd = float(kd)
+        msg.crc = self._crc.Crc(msg)
+        self._pub.Write(msg)
+
+    def _detect_faces_in_bgr(self, bgr):
+        """Run fast Haar face detection on a BGR frame and return normalized boxes."""
+        import cv2
+
+        clf = self._ensure_cascade()
+        if clf is None or bgr is None or bgr.size == 0:
+            return []
+
+        h, w = bgr.shape[:2]
+        target_w = 640
+        scale = target_w / float(w) if w > target_w else 1.0
+        small = (
+            cv2.resize(bgr, (int(w * scale), int(h * scale)), interpolation=cv2.INTER_AREA)
+            if scale < 1.0
+            else bgr
+        )
+        gray = cv2.cvtColor(small, cv2.COLOR_BGR2GRAY)
+        gray = cv2.equalizeHist(gray)
+        sh, sw = gray.shape[:2]
+
+        rects = clf.detectMultiScale(
+            gray,
+            scaleFactor=1.12,
+            minNeighbors=5,
+            minSize=(36, 36),
+            flags=cv2.CASCADE_SCALE_IMAGE,
+        )
+        faces = []
+        for (x, y, fw, fh) in rects:
+            faces.append(
+                {
+                    "x": float(x) / sw,
+                    "y": float(y) / sh,
+                    "w": float(fw) / sw,
+                    "h": float(fh) / sh,
+                    "cx": float(x + fw * 0.5) / sw,
+                    "cy": float(y + fh * 0.5) / sh,
+                    "area": (float(fw) * float(fh)) / (sw * sh),
+                }
+            )
+        return faces
+
+    def _select_tracked_face(self, faces, prev_face):
+        if not faces:
+            return None
+        if prev_face is None or len(faces) == 1:
+            return max(faces, key=lambda f: f["area"])
+
+        def _score(f):
+            dist = math.hypot(f["cx"] - prev_face["cx"], f["cy"] - prev_face["cy"])
+            return f["area"] * (1.6 if dist < 0.22 else 1.0) - 0.15 * dist
+
+        return max(faces, key=_score)
+
+    def _update_vision_from_jpeg(self, jpeg_bytes):
+        import cv2
+        import numpy as np
+
+        if not jpeg_bytes:
+            return None
+        arr = np.frombuffer(jpeg_bytes, dtype=np.uint8)
+        bgr = cv2.imdecode(arr, cv2.IMREAD_COLOR)
+        if bgr is None:
+            return None
+
+        t0 = time.monotonic()
+        faces = self._detect_faces_in_bgr(bgr)
+        now = time.monotonic()
+        with self._lock:
+            prev = self._tracked_face
+            chosen = self._select_tracked_face(faces, prev)
+            self._faces = faces
+            self._tracked_face = chosen
+            if chosen is not None:
+                err_x = (chosen["cx"] - 0.5) * 2.0  # [-1 (left), +1 (right)]
+                err_y = (chosen["cy"] - 0.5) * 2.0  # [-1 (top),  +1 (bottom)]
+                if now - self._last_face_ts > 0.6:
+                    self._smooth_err_x = err_x
+                    self._smooth_err_y = err_y
+                else:
+                    alpha = 0.35
+                    self._smooth_err_x = alpha * err_x + (1.0 - alpha) * self._smooth_err_x
+                    self._smooth_err_y = alpha * err_y + (1.0 - alpha) * self._smooth_err_y
+                self._last_face_ts = now
+            dt = max(1e-3, now - t0)
+            inst_fps = min(30.0, 1.0 / dt)
+            self._detector_fps = (
+                round(0.7 * self._detector_fps + 0.3 * inst_fps, 1)
+                if self._detector_fps
+                else round(inst_fps, 1)
+            )
+        return bgr
+
+    def _vision_loop(self):
+        period = 1.0 / 12.0
+        while not self._stop_event.is_set():
+            t0 = time.monotonic()
+            if SIMULATE_MODE:
+                t = time.monotonic()
+                cx = 0.5 + 0.25 * math.sin(t * 0.7)
+                cy = 0.5 + 0.15 * math.cos(t * 0.5)
+                face = {
+                    "x": cx - 0.08,
+                    "y": cy - 0.12,
+                    "w": 0.16,
+                    "h": 0.24,
+                    "cx": cx,
+                    "cy": cy,
+                    "area": 0.0384,
+                }
+                with self._lock:
+                    self._faces = [face]
+                    self._tracked_face = face
+                    self._smooth_err_x = (cx - 0.5) * 2.0
+                    self._smooth_err_y = (cy - 0.5) * 2.0
+                    self._last_face_ts = time.monotonic()
+                    self._detector_fps = 12.0
+            else:
+                with self._lock:
+                    viewers = self._preview_viewers
+                if viewers == 0:
+                    jpeg = camera_manager.fetch_frame(max_age=0.06)
+                    if jpeg is not None:
+                        try:
+                            self._update_vision_from_jpeg(jpeg)
+                        except Exception as exc:
+                            with self._lock:
+                                self._error = f"Vision error: {exc}"
+            elapsed = time.monotonic() - t0
+            if elapsed < period:
+                self._stop_event.wait(period - elapsed)
+
+    def _control_loop(self, init_pitch: float, init_yaw: float, mode_machine: int):
+        dt = 0.005  # 200 Hz neck control loop
+        ramp_duration = 1.8
+        t_start = time.monotonic()
+
+        with self._lock:
+            self._target_pitch = init_pitch
+            self._target_yaw = init_yaw
+            self._phase = "lifting"
+
+        cur_pitch = init_pitch
+        cur_yaw = init_yaw
+        cur_kp = 4.0
+
+        try:
+            while not self._stop_event.is_set():
+                loop_t0 = time.monotonic()
+
+                if not SIMULATE_MODE:
+                    ap, ay, mm_val, age = self._read_neck_state()
+                    with self._lock:
+                        self._actual_pitch = ap
+                        self._actual_yaw = ay
+                    if age is None or age > 1.2:
+                        with self._lock:
+                            self._error = "Stopped: rt/lowstate telemetry stale (>1.2s)"
+                        break
+                    if mm_val is not None and mode_machine is not None and mm_val != mode_machine:
+                        with self._lock:
+                            self._error = "Stopped: robot mode_machine changed unexpectedly"
+                        break
+                    with data_lock:
+                        still_dev = bool((robot_status.get("motion_mode") or {}).get("is_dev_mode", True))
+                    if not still_dev:
+                        with self._lock:
+                            self._error = "Stopped: robot left Development Mode"
+                        break
+
+                elapsed_total = loop_t0 - t_start
+                if elapsed_total < ramp_duration:
+                    s = 0.5 * (1.0 - math.cos(math.pi * min(1.0, elapsed_total / ramp_duration)))
+                    cur_pitch = init_pitch + s * (self.NEUTRAL_PITCH - init_pitch)
+                    cur_yaw = init_yaw + s * (self.NEUTRAL_YAW - init_yaw)
+                    cur_kp = 4.0 + s * (self.NECK_KP - 4.0)
+                    phase = "lifting"
+                else:
+                    cur_kp = self.NECK_KP
+                    with self._lock:
+                        face_age = loop_t0 - self._last_face_ts if self._last_face_ts > 0 else 1e9
+                        err_x = self._smooth_err_x
+                        err_y = self._smooth_err_y
+                        speed_scale = self._speed_scale
+                        ret_center = self._return_to_center
+                        inv_yaw = self._invert_yaw
+                        inv_pitch = self._invert_pitch
+                        center_req = self._center_requested
+
+                    if center_req:
+                        dp = self.NEUTRAL_PITCH - cur_pitch
+                        dy = self.NEUTRAL_YAW - cur_yaw
+                        step = 0.45 * dt
+                        cur_pitch += max(-step, min(step, dp))
+                        cur_yaw += max(-step, min(step, dy))
+                        phase = "centering"
+                        if abs(dp) < 0.015 and abs(dy) < 0.015:
+                            with self._lock:
+                                self._center_requested = False
+                    elif face_age <= 0.45:
+                        vx = 0.0
+                        if abs(err_x) > self.DEADZONE:
+                            mag = (abs(err_x) - self.DEADZONE) / (1.0 - self.DEADZONE)
+                            sign_x = 1.0 if err_x > 0 else -1.0
+                            yaw_dir = 1.0 if inv_yaw else -1.0
+                            vx = yaw_dir * sign_x * mag * self.BASE_YAW_GAIN * speed_scale
+                            vx = max(-self.MAX_YAW_SPEED, min(self.MAX_YAW_SPEED, vx))
+
+                        vy = 0.0
+                        if abs(err_y) > self.DEADZONE:
+                            mag = (abs(err_y) - self.DEADZONE) / (1.0 - self.DEADZONE)
+                            sign_y = 1.0 if err_y > 0 else -1.0
+                            pitch_dir = -1.0 if inv_pitch else 1.0
+                            vy = pitch_dir * sign_y * mag * self.BASE_PITCH_GAIN * speed_scale
+                            vy = max(-self.MAX_PITCH_SPEED, min(self.MAX_PITCH_SPEED, vy))
+
+                        cur_yaw = max(self.YAW_MIN, min(self.YAW_MAX, cur_yaw + vx * dt))
+                        cur_pitch = max(self.PITCH_MIN, min(self.PITCH_MAX, cur_pitch + vy * dt))
+                        phase = "tracking"
+                    elif ret_center and face_age > 5.0:
+                        dp = self.NEUTRAL_PITCH - cur_pitch
+                        dy = self.NEUTRAL_YAW - cur_yaw
+                        step = 0.25 * dt
+                        cur_pitch += max(-step, min(step, dp))
+                        cur_yaw += max(-step, min(step, dy))
+                        phase = "centering" if (abs(dp) > 0.02 or abs(dy) > 0.02) else "searching"
+                    else:
+                        phase = "searching"
+
+                with self._lock:
+                    self._target_pitch = cur_pitch
+                    self._target_yaw = cur_yaw
+                    self._phase = phase
+
+                self._write_neck_cmd(mode_machine, cur_pitch, cur_yaw, cur_kp, self.NECK_KD, active=True)
+
+                if SIMULATE_MODE:
+                    with self._lock:
+                        self._actual_pitch = cur_pitch
+                        self._actual_yaw = cur_yaw
+
+                sleep_for = dt - (time.monotonic() - loop_t0)
+                if sleep_for > 0:
+                    self._stop_event.wait(sleep_for)
+        finally:
+            with self._lock:
+                immediate = self._immediate_stop
+                self._phase = "releasing"
+            if not immediate and not SIMULATE_MODE:
+                release_steps = 80  # 0.8s gentle damped lowering
+                for step_i in range(release_steps):
+                    frac = 1.0 - (step_i + 1) / float(release_steps)
+                    self._write_neck_cmd(
+                        mode_machine, cur_pitch, cur_yaw, cur_kp * frac, 1.5, active=True
+                    )
+                    time.sleep(0.01)
+            for _ in range(5):
+                self._write_neck_cmd(mode_machine, 0.0, 0.0, 0.0, 0.0, active=False)
+                time.sleep(0.01)
+            with self._lock:
+                self._running = False
+                self._phase = "idle"
+                self._center_requested = False
+
+    def start(self):
+        if ROBOT_TYPE != "H2":
+            return {"ok": False, "error": "Neck Face-Track Demo is only supported on Unitree H2"}
+        with self._lock:
+            if self._running:
+                return {"ok": True, "message": "Face-Track Demo is already running", "demo": self._status_locked()}
+
+        if self._ensure_cascade() is None:
+            return {"ok": False, "error": self._cascade_error or "OpenCV face cascade unavailable"}
+
+        if not self._check_dev_mode():
+            return {
+                "ok": False,
+                "error": "Robot must be in Development Mode first (click Dev Mode to release high-level motion control).",
+            }
+
+        if not self._ensure_lowcmd_publisher():
+            return {"ok": False, "error": self._error or "Unable to initialize rt/lowcmd"}
+
+        if SIMULATE_MODE:
+            init_pitch, init_yaw, mode_machine = self.NEUTRAL_PITCH, self.NEUTRAL_YAW, 0
+        else:
+            init_pitch, init_yaw, mode_machine, age = self._read_neck_state()
+            if init_pitch is None or init_yaw is None or age is None or age > 2.0:
+                return {"ok": False, "error": "Waiting for live H2 rt/lowstate telemetry before powering neck."}
+            if mode_machine is None:
+                mode_machine = 0
+
+        remote_manager.zero_sticks()
+        remote_manager.cancel_active()
+        remote_manager.set_raw_keys([])
+
+        with self._lock:
+            self._running = True
+            self._immediate_stop = False
+            self._error = None
+            self._center_requested = False
+            self._last_face_ts = 0.0
+            self._stop_event.clear()
+
+        self._vision_thread = Thread(target=self._vision_loop, name="h2-face-vision", daemon=True)
+        self._ctrl_thread = Thread(
+            target=self._control_loop,
+            args=(float(init_pitch), float(init_yaw), int(mode_machine)),
+            name="h2-neck-ctrl",
+            daemon=True,
+        )
+        self._vision_thread.start()
+        self._ctrl_thread.start()
+        return {
+            "ok": True,
+            "message": "Seated Neck Face-Track Demo started (powering neck motors 29 & 30 only)",
+            "demo": self.get_status(),
+        }
+
+    def stop(self, immediate: bool = False):
+        with self._lock:
+            if not self._running:
+                self._phase = "idle"
+                return {"ok": True, "message": "Demo already stopped", "demo": self._status_locked()}
+            self._immediate_stop = bool(immediate)
+            self._stop_event.set()
+            ctrl = self._ctrl_thread
+            vis = self._vision_thread
+
+        if ctrl is not None and ctrl.is_alive() and ctrl is not current_thread():
+            ctrl.join(timeout=2.0)
+        if vis is not None and vis.is_alive() and vis is not current_thread():
+            vis.join(timeout=1.0)
+        return {"ok": True, "message": "Neck Face-Track Demo stopped (soft release complete)", "demo": self.get_status()}
+
+    def center_neck(self):
+        with self._lock:
+            if not self._running:
+                return {"ok": False, "error": "Demo is not running"}
+            self._center_requested = True
+            return {"ok": True, "message": "Centering neck to neutral pose"}
+
+    def update_config(self, body: dict):
+        with self._lock:
+            if "speed_scale" in body:
+                try:
+                    self._speed_scale = max(0.3, min(1.5, float(body["speed_scale"])))
+                except (TypeError, ValueError):
+                    pass
+            if "return_to_center" in body:
+                self._return_to_center = bool(body["return_to_center"])
+            if "invert_yaw" in body:
+                self._invert_yaw = bool(body["invert_yaw"])
+            if "invert_pitch" in body:
+                self._invert_pitch = bool(body["invert_pitch"])
+            return {"ok": True, "demo": self._status_locked()}
+
+    def annotated_stream_generator(self, target_fps: float = 12.0):
+        """MJPEG stream with live face-detection boxes, deadzone guide, and neck HUD."""
+        import cv2
+        import numpy as np
+
+        target_fps = max(2.0, min(20.0, float(target_fps)))
+        interval = 1.0 / target_fps
+
+        with self._lock:
+            self._preview_viewers += 1
+        try:
+            while True:
+                t0 = time.monotonic()
+                if SIMULATE_MODE:
+                    bgr = np.zeros((360, 640, 3), dtype=np.uint8)
+                    bgr[:] = (22, 18, 15)
+                    cv2.putText(
+                        bgr, "SIMULATION PREVIEW", (18, 30), cv2.FONT_HERSHEY_SIMPLEX, 0.7, (148, 163, 184), 2
+                    )
+                else:
+                    jpeg = camera_manager.fetch_frame(max_age=interval * 0.75)
+                    if jpeg is None:
+                        time.sleep(0.35)
+                        continue
+                    bgr = self._update_vision_from_jpeg(jpeg)
+                    if bgr is None:
+                        time.sleep(0.1)
+                        continue
+
+                h, w = bgr.shape[:2]
+                if w > 800:
+                    scale = 800.0 / w
+                    vis = cv2.resize(bgr, (800, int(h * scale)), interpolation=cv2.INTER_AREA)
+                else:
+                    vis = bgr.copy()
+                vh, vw = vis.shape[:2]
+
+                with self._lock:
+                    faces = list(self._faces)
+                    tracked = dict(self._tracked_face) if self._tracked_face else None
+                    running = self._running
+                    phase = self._phase
+                    tp = math.degrees(self._target_pitch)
+                    ty = math.degrees(self._target_yaw)
+
+                dz_x1 = int((0.5 - self.DEADZONE * 0.5) * vw)
+                dz_x2 = int((0.5 + self.DEADZONE * 0.5) * vw)
+                dz_y1 = int((0.5 - self.DEADZONE * 0.5) * vh)
+                dz_y2 = int((0.5 + self.DEADZONE * 0.5) * vh)
+                cv2.rectangle(vis, (dz_x1, dz_y1), (dz_x2, dz_y2), (180, 160, 70), 1)
+                cv2.drawMarker(vis, (vw // 2, vh // 2), (200, 180, 80), cv2.MARKER_CROSS, 14, 1)
+
+                for f in faces:
+                    x1 = int(f["x"] * vw)
+                    y1 = int(f["y"] * vh)
+                    x2 = int((f["x"] + f["w"]) * vw)
+                    y2 = int((f["y"] + f["h"]) * vh)
+                    is_primary = (
+                        tracked is not None
+                        and abs(f["cx"] - tracked["cx"]) < 1e-4
+                        and abs(f["cy"] - tracked["cy"]) < 1e-4
+                    )
+                    color = (129, 230, 100) if is_primary else (160, 160, 160)
+                    thick = 2 if is_primary else 1
+                    cv2.rectangle(vis, (x1, y1), (x2, y2), color, thick)
+                    if is_primary:
+                        fx, fy = int(f["cx"] * vw), int(f["cy"] * vh)
+                        cv2.line(vis, (vw // 2, vh // 2), (fx, fy), (56, 220, 248), 2)
+                        cv2.circle(vis, (fx, fy), 4, (56, 220, 248), -1)
+                        label = "TRACKING" if running else "FACE (PREVIEW)"
+                        cv2.putText(
+                            vis, label, (x1, max(18, y1 - 8)), cv2.FONT_HERSHEY_SIMPLEX, 0.55, color, 2
+                        )
+
+                hud = (
+                    f"NECK DEMO: {phase.upper()} | Pitch {tp:+.1f} deg | Yaw {ty:+.1f} deg | Faces: {len(faces)}"
+                    if running
+                    else f"PREVIEW (Neck Unpowered) | Faces: {len(faces)}"
+                )
+                cv2.rectangle(vis, (0, vh - 28), (vw, vh), (15, 20, 32), -1)
+                cv2.putText(
+                    vis,
+                    hud,
+                    (10, vh - 8),
+                    cv2.FONT_HERSHEY_SIMPLEX,
+                    0.52,
+                    (110, 231, 183) if running else (186, 230, 253),
+                    1,
+                    cv2.LINE_AA,
+                )
+
+                ok, enc = cv2.imencode(".jpg", vis, [int(cv2.IMWRITE_JPEG_QUALITY), 80])
+                if ok:
+                    frame = enc.tobytes()
+                    yield (
+                        b"--frame\r\n"
+                        b"Content-Type: image/jpeg\r\n"
+                        b"Content-Length: " + str(len(frame)).encode("ascii") + b"\r\n\r\n"
+                        + frame
+                        + b"\r\n"
+                    )
+                elapsed = time.monotonic() - t0
+                if elapsed < interval:
+                    time.sleep(interval - elapsed)
+        finally:
+            with self._lock:
+                self._preview_viewers = max(0, self._preview_viewers - 1)
+
+    def _status_locked(self):
+        now = time.monotonic()
+        face_recent = self._last_face_ts > 0 and (now - self._last_face_ts) <= 0.6
+        return {
+            "available": ROBOT_TYPE == "H2",
+            "running": self._running,
+            "phase": self._phase,
+            "faces_count": len(self._faces) if face_recent else 0,
+            "tracking": bool(self._running and face_recent),
+            "face_detected": face_recent,
+            "target_pitch_deg": round(math.degrees(self._target_pitch), 1),
+            "target_yaw_deg": round(math.degrees(self._target_yaw), 1),
+            "actual_pitch_deg": None if self._actual_pitch is None else round(math.degrees(self._actual_pitch), 1),
+            "actual_yaw_deg": None if self._actual_yaw is None else round(math.degrees(self._actual_yaw), 1),
+            "err_x": round(self._smooth_err_x, 3) if face_recent else 0.0,
+            "err_y": round(self._smooth_err_y, 3) if face_recent else 0.0,
+            "detector_fps": self._detector_fps,
+            "speed_scale": self._speed_scale,
+            "return_to_center": self._return_to_center,
+            "invert_yaw": self._invert_yaw,
+            "invert_pitch": self._invert_pitch,
+            "error": self._error,
+        }
+
+    def get_status_from_locked(self, motion_mode, temps):
+        """Build status safely when caller ALREADY holds data_lock."""
+        ap, ay = self._extract_neck_positions(temps)
+        with self._lock:
+            if not self._running:
+                self._actual_pitch = ap
+                self._actual_yaw = ay
+            status = self._status_locked()
+        status["dev_mode_ready"] = bool((motion_mode or {}).get("is_dev_mode"))
+        return status
+
+    def get_status(self):
+        with data_lock:
+            mm = robot_status.get("motion_mode") or {}
+            temps = motor_data.get("temperatures") or []
+            return self.get_status_from_locked(mm, temps)
+
+
+face_track_demo = NeckFaceTrackDemo()
+
 app = Flask(__name__)
 app.config["SECRET_KEY"] = os.getenv("FLASK_SECRET_KEY", secrets.token_hex(16))
 app.config["TEMPLATES_AUTO_RELOAD"] = True
@@ -1275,9 +1980,11 @@ robot_status = {
     "mainboard": None,
     "motion_mode": {
         "name": None,
+        "raw_name": None,
         "form": None,
         "fsm_id": None,
         "fsm_name": None,
+        "is_dev_mode": False,
         "source": "pending",
     },
     "pc2": None,
@@ -1697,24 +2404,191 @@ def init_robot_subscribers(network_interface=None):
         hand_manager.init_dds()
 
 
+_msc_lock = Lock()
+_msc_client = None
+_sim_dev_mode = False
+
+
+def _ensure_msc_client():
+    """Return shared MotionSwitcherClient instance (must be called under _msc_lock)."""
+    global _msc_client
+    if SIMULATE_MODE or ROBOT_TYPE != "H2":
+        return None
+    if _msc_client is not None:
+        return _msc_client
+    try:
+        from unitree_sdk2py.comm.motion_switcher.motion_switcher_client import (
+            MotionSwitcherClient,
+        )
+
+        c = MotionSwitcherClient()
+        c.SetTimeout(3.0)
+        c.Init()
+        _msc_client = c
+        return c
+    except Exception as exc:
+        print(f"[MotionSwitcher] init skipped: {exc}")
+        return None
+
+
+def enter_development_mode():
+    """Release built-in motion control via MotionSwitcherClient.ReleaseMode()
+    so the H2 enters Development / Low-Level SDK Mode."""
+    global _sim_dev_mode, _state_dirty
+
+    # Safety: stop any active virtual RC holds / sticks first
+    remote_manager.zero_sticks()
+    remote_manager.cancel_active()
+    remote_manager.set_raw_keys([])
+
+    if SIMULATE_MODE:
+        _sim_dev_mode = True
+        mode_info = {
+            "name": "Developer / Released",
+            "raw_name": "",
+            "form": "0",
+            "fsm_id": None,
+            "fsm_name": "Low-Level / Idle",
+            "is_dev_mode": True,
+            "source": "simulator",
+        }
+        with data_lock:
+            robot_status["motion_mode"] = mode_info
+            _state_dirty = True
+        with remote_manager._lock:
+            remote_manager._last_command = {
+                "id": "dev_mode",
+                "label": "Enter Development Mode",
+                "combo": "MotionSwitcher.ReleaseMode()",
+                "transport": "sdk (sim)",
+                "status": "ok (simulated)",
+                "timestamp": time.time(),
+            }
+        return {
+            "ok": True,
+            "in_dev_mode": True,
+            "simulated": True,
+            "message": "Entered Development Mode (simulated)",
+            "motion_mode": mode_info,
+        }
+
+    if ROBOT_TYPE != "H2":
+        return {"ok": False, "error": "Development Mode switch is only supported on H2"}
+
+    with _msc_lock:
+        msc = _ensure_msc_client()
+        if msc is None:
+            return {"ok": False, "error": "MotionSwitcherClient unavailable"}
+
+        try:
+            check_code, check_res = msc.CheckMode()
+        except Exception as exc:
+            return {"ok": False, "error": f"CheckMode failed: {exc}"}
+
+        current_name = (
+            (check_res.get("name", "") or "")
+            if (check_code == 0 and isinstance(check_res, dict))
+            else None
+        )
+        current_form = (
+            str(check_res.get("form", ""))
+            if (check_code == 0 and isinstance(check_res, dict))
+            else ""
+        )
+
+        if current_name == "":
+            mode_info = {
+                "name": "Developer / Released",
+                "raw_name": "",
+                "form": current_form,
+                "fsm_id": None,
+                "fsm_name": "Low-Level / Idle",
+                "is_dev_mode": True,
+                "source": "motion_switcher",
+            }
+            with data_lock:
+                robot_status["motion_mode"] = mode_info
+                _state_dirty = True
+            return {
+                "ok": True,
+                "code": 0,
+                "in_dev_mode": True,
+                "already_in_dev_mode": True,
+                "message": "Already in Development Mode (motion control released)",
+                "motion_mode": mode_info,
+            }
+
+        try:
+            rel_code, _ = msc.ReleaseMode()
+        except Exception as exc:
+            return {"ok": False, "error": f"ReleaseMode RPC error: {exc}"}
+
+        if rel_code != 0:
+            return {
+                "ok": False,
+                "code": rel_code,
+                "error": f"ReleaseMode returned error code {rel_code}",
+            }
+
+        # Confirm release (Wait briefly as MotionSwitcher stops the active service)
+        final_name = current_name
+        final_form = current_form
+        for _ in range(4):
+            time.sleep(0.5)
+            try:
+                c2, r2 = msc.CheckMode()
+                if c2 == 0 and isinstance(r2, dict):
+                    final_name = r2.get("name", "") or ""
+                    final_form = str(r2.get("form", ""))
+                    if not final_name:
+                        break
+            except Exception:
+                break
+
+    in_dev = not bool(final_name)
+    mode_info = {
+        "name": "Developer / Released" if in_dev else final_name,
+        "raw_name": final_name or "",
+        "form": final_form,
+        "fsm_id": None,
+        "fsm_name": "Low-Level / Idle" if in_dev else None,
+        "is_dev_mode": in_dev,
+        "source": "motion_switcher",
+    }
+    with data_lock:
+        robot_status["motion_mode"] = mode_info
+        _state_dirty = True
+    with remote_manager._lock:
+        remote_manager._last_command = {
+            "id": "dev_mode",
+            "label": "Enter Development Mode",
+            "combo": "MotionSwitcher.ReleaseMode()",
+            "transport": "sdk",
+            "status": "dev mode active" if in_dev else f"release requested ({final_name})",
+            "timestamp": time.time(),
+        }
+
+    return {
+        "ok": True,
+        "code": 0,
+        "in_dev_mode": in_dev,
+        "message": (
+            "Entered Development Mode (motion control released)"
+            if in_dev
+            else "ReleaseMode sent — waiting for motion service to exit"
+        ),
+        "motion_mode": mode_info,
+    }
+
+
 def mode_and_host_poll_loop():
     """Background thread polling PC2 host metrics and H2 MotionSwitcher/Loco FSM."""
-    msc = None
     loco = None
     fsm_names = {}
 
     if ROBOT_TYPE == "H2" and not SIMULATE_MODE:
-        try:
-            from unitree_sdk2py.comm.motion_switcher.motion_switcher_client import (
-                MotionSwitcherClient,
-            )
-
-            msc = MotionSwitcherClient()
-            msc.SetTimeout(1.5)
-            msc.Init()
-        except Exception as exc:
-            print(f"[MotionSwitcher] init skipped: {exc}")
-            msc = None
+        with _msc_lock:
+            _ensure_msc_client()
 
         try:
             from unitree_sdk2py.h2.loco.h2_loco_client import LocoClient
@@ -1735,16 +2609,31 @@ def mode_and_host_poll_loop():
         mode_info = None
 
         if SIMULATE_MODE:
-            mode_info = {
-                "name": "simulation",
-                "form": "0",
-                "fsm_id": 4,
-                "fsm_name": "Simulated Stand",
-                "source": "simulator",
-            }
-        elif msc is not None:
+            if _sim_dev_mode:
+                mode_info = {
+                    "name": "Developer / Released",
+                    "raw_name": "",
+                    "form": "0",
+                    "fsm_id": None,
+                    "fsm_name": "Low-Level / Idle",
+                    "is_dev_mode": True,
+                    "source": "simulator",
+                }
+            else:
+                mode_info = {
+                    "name": "simulation",
+                    "raw_name": "simulation",
+                    "form": "0",
+                    "fsm_id": 4,
+                    "fsm_name": "Simulated Stand",
+                    "is_dev_mode": False,
+                    "source": "simulator",
+                }
+        elif ROBOT_TYPE == "H2":
             try:
-                code, result = msc.CheckMode()
+                with _msc_lock:
+                    msc = _ensure_msc_client()
+                    code, result = msc.CheckMode() if msc is not None else (-1, None)
                 if code == 0 and isinstance(result, dict):
                     mode_name = result.get("name", "") or ""
                     mode_form = str(result.get("form", ""))
@@ -1764,11 +2653,14 @@ def mode_and_host_poll_loop():
                         except Exception:
                             pass
 
+                    is_dev = not bool(mode_name)
                     mode_info = {
                         "name": mode_name if mode_name else "Developer / Released",
+                        "raw_name": mode_name,
                         "form": mode_form,
                         "fsm_id": fsm_id,
-                        "fsm_name": fsm_name if fsm_name else ("Low-Level / Idle" if not mode_name else None),
+                        "fsm_name": fsm_name if fsm_name else ("Low-Level / Idle" if is_dev else None),
+                        "is_dev_mode": is_dev,
                         "source": "motion_switcher",
                     }
             except Exception:
@@ -1909,6 +2801,9 @@ def _build_status_payload():
     robot_status["interface"] = ACTIVE_INTERFACE
     robot_status["remote"] = remote_manager.get_status()
     robot_status["hands"] = hand_manager.get_status()
+    robot_status["face_track_demo"] = face_track_demo.get_status_from_locked(
+        robot_status.get("motion_mode"), motor_data.get("temperatures")
+    )
 
     return {
         "temperatures": motor_data["temperatures"],
@@ -2080,6 +2975,66 @@ def remote_command():
         return jsonify({"ok": False, "error": "Missing 'command' field"}), 400
     res = remote_manager.trigger_command(cmd_id, transport=transport)
     return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route("/api/mode/dev", methods=["POST"])
+def api_enter_dev_mode():
+    """Release built-in motion control and enter Development / Low-Level SDK Mode."""
+    res = enter_development_mode()
+    return jsonify(res), (200 if res.get("ok") else 500)
+
+
+@app.route("/api/demo/face_track/status")
+def api_face_track_status():
+    """Return seated H2 Neck Face-Tracking Demo status."""
+    return jsonify(face_track_demo.get_status())
+
+
+@app.route("/api/demo/face_track/start", methods=["POST"])
+def api_face_track_start():
+    """Start seated H2 Neck Face-Tracking Demo (requires Development Mode)."""
+    res = face_track_demo.start()
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route("/api/demo/face_track/stop", methods=["POST"])
+def api_face_track_stop():
+    """Stop seated H2 Neck Face-Tracking Demo with gentle soft-release."""
+    res = face_track_demo.stop(immediate=False)
+    return jsonify(res), 200
+
+
+@app.route("/api/demo/face_track/center", methods=["POST"])
+def api_face_track_center():
+    """Smoothly center the H2 neck to neutral look-ahead while demo is running."""
+    res = face_track_demo.center_neck()
+    return jsonify(res), (200 if res.get("ok") else 400)
+
+
+@app.route("/api/demo/face_track/config", methods=["POST"])
+def api_face_track_config():
+    """Update live tuning parameters for Neck Face-Tracking Demo."""
+    body = request.get_json(silent=True) or {}
+    res = face_track_demo.update_config(body)
+    return jsonify(res), 200
+
+
+@app.route("/api/demo/face_track/stream")
+def api_face_track_stream():
+    """Live MJPEG stream with OpenCV face detection boxes and neck tracking HUD."""
+    try:
+        fps = float(request.args.get("fps", 12))
+    except (TypeError, ValueError):
+        fps = 12.0
+    return Response(
+        face_track_demo.annotated_stream_generator(target_fps=fps),
+        mimetype="multipart/x-mixed-replace; boundary=frame",
+        headers={
+            "Cache-Control": "no-store, no-cache, must-revalidate, max-age=0",
+            "Pragma": "no-cache",
+            "X-Accel-Buffering": "no",
+        },
+    )
 
 
 @app.route("/api/remote/estop", methods=["POST"])

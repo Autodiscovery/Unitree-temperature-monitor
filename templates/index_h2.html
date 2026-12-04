@@ -791,6 +791,222 @@
             color: #a7f3d0;
         }
 
+        /* Development Mode Button (Header) */
+        .dev-mode-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            background: rgba(245, 158, 11, 0.16);
+            border: 1px solid rgba(245, 158, 11, 0.5);
+            color: #fde68a;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            white-space: nowrap;
+        }
+
+        .dev-mode-btn:hover:not(:disabled) {
+            background: rgba(245, 158, 11, 0.28);
+            border-color: rgba(245, 158, 11, 0.85);
+            transform: translateY(-1px);
+        }
+
+        .dev-mode-btn.armed {
+            background: rgba(239, 68, 68, 0.28);
+            border-color: rgba(248, 113, 113, 0.9);
+            color: #fecaca;
+            box-shadow: 0 0 12px rgba(239, 68, 68, 0.45);
+        }
+
+        .dev-mode-btn.active {
+            background: rgba(16, 185, 129, 0.22);
+            border-color: rgba(16, 185, 129, 0.65);
+            color: #a7f3d0;
+            cursor: default;
+        }
+
+        .dev-mode-btn:disabled {
+            opacity: 0.78;
+            cursor: default;
+            transform: none;
+        }
+
+        /* Face-Track Demo Trigger Pill & Floating Pop-up */
+        .demo-trigger-btn {
+            display: inline-flex;
+            align-items: center;
+            gap: 7px;
+            padding: 5px 12px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            background: rgba(16, 185, 129, 0.16);
+            border: 1px solid rgba(16, 185, 129, 0.5);
+            color: #a7f3d0;
+            cursor: pointer;
+            transition: all 0.18s ease;
+            white-space: nowrap;
+        }
+
+        .demo-trigger-btn:hover {
+            background: rgba(16, 185, 129, 0.28);
+            border-color: rgba(16, 185, 129, 0.85);
+            transform: translateY(-1px);
+        }
+
+        .demo-trigger-btn.running {
+            background: rgba(16, 185, 129, 0.34);
+            border-color: #34d399;
+            color: #ecfdf5;
+            box-shadow: 0 0 12px rgba(16, 185, 129, 0.45);
+        }
+
+        .demo-popup {
+            position: fixed;
+            top: 78px;
+            left: 50%;
+            transform: translateX(-50%);
+            width: 540px;
+            min-width: 380px;
+            max-width: 95vw;
+            max-height: 86vh;
+            z-index: 320;
+            display: none;
+            flex-direction: column;
+            overflow: hidden;
+            resize: both;
+            border: 1px solid rgba(16, 185, 129, 0.48);
+            box-shadow: 0 22px 60px rgba(0, 0, 0, 0.74);
+        }
+
+        .demo-popup.visible {
+            display: flex;
+        }
+
+        .demo-preview-box {
+            position: relative;
+            width: 100%;
+            aspect-ratio: 16 / 9;
+            background: #060911;
+            border-bottom: 1px solid rgba(148, 163, 184, 0.16);
+            overflow: hidden;
+            flex-shrink: 0;
+        }
+
+        .demo-preview-box img {
+            width: 100%;
+            height: 100%;
+            object-fit: contain;
+            display: block;
+        }
+
+        .demo-body {
+            padding: 10px 12px 12px;
+            display: flex;
+            flex-direction: column;
+            gap: 9px;
+            overflow-y: auto;
+            background: rgba(11, 14, 23, 0.86);
+        }
+
+        .demo-stats-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 6px;
+        }
+
+        .demo-stat-tile {
+            background: rgba(20, 28, 48, 0.72);
+            border: 1px solid rgba(148, 163, 184, 0.16);
+            border-radius: 8px;
+            padding: 7px 9px;
+            display: flex;
+            flex-direction: column;
+            gap: 2px;
+        }
+
+        .demo-stat-lbl {
+            font-size: 0.67rem;
+            color: var(--muted);
+            text-transform: uppercase;
+            letter-spacing: 0.05em;
+        }
+
+        .demo-stat-val {
+            font-size: 0.8rem;
+            font-weight: 700;
+            color: var(--text);
+        }
+
+        .demo-actions-row {
+            display: flex;
+            gap: 7px;
+            align-items: center;
+        }
+
+        .demo-primary-btn {
+            flex: 1;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            border: 1px solid rgba(16, 185, 129, 0.65);
+            background: rgba(16, 185, 129, 0.24);
+            color: #d1fae5;
+            transition: all 0.15s ease;
+        }
+
+        .demo-primary-btn:hover:not(:disabled) {
+            background: rgba(16, 185, 129, 0.38);
+        }
+
+        .demo-primary-btn:disabled {
+            opacity: 0.45;
+            cursor: not-allowed;
+        }
+
+        .demo-stop-btn {
+            flex: 1;
+            padding: 8px 12px;
+            border-radius: 8px;
+            font-size: 0.8rem;
+            font-weight: 700;
+            cursor: pointer;
+            border: 1px solid rgba(239, 68, 68, 0.72);
+            background: rgba(239, 68, 68, 0.28);
+            color: #fecaca;
+            transition: all 0.15s ease;
+        }
+
+        .demo-stop-btn:hover {
+            background: rgba(239, 68, 68, 0.44);
+        }
+
+        .demo-tune-row {
+            display: flex;
+            flex-wrap: wrap;
+            align-items: center;
+            justify-content: space-between;
+            gap: 8px;
+            padding: 7px 9px;
+            border-radius: 8px;
+            background: rgba(20, 28, 48, 0.65);
+            border: 1px solid rgba(148, 163, 184, 0.14);
+            font-size: 0.74rem;
+            color: #cbd5e1;
+        }
+
+        .demo-tune-row label {
+            display: inline-flex;
+            align-items: center;
+            gap: 5px;
+            cursor: pointer;
+        }
+
         /* Floating Draggable Remote Control Pop-up */
         .remote-popup {
             position: fixed;
@@ -1292,6 +1508,14 @@
                 <span>Mode:</span>
                 <span class="mono" id="modeText">--</span>
             </div>
+            <button class="dev-mode-btn" id="devModeHeaderBtn" title="Release high-level motion control and enter Development / Low-Level SDK Mode (click twice to confirm)">
+                <span class="dot warn" id="devModeHeaderDot"></span>
+                <span id="devModeHeaderLabel">Dev Mode</span>
+            </button>
+            <button class="demo-trigger-btn" id="faceDemoToggleBtn" title="Seated H2 Neck Face-Tracking Demo (Shortcut: D)">
+                <span class="dot" id="faceDemoBtnDot" style="background:#34d399;"></span>
+                <span id="faceDemoBtnLabel">Face Track Demo</span>
+            </button>
             <div class="pill" id="batPill">
                 <span>BAT</span>
                 <span class="mono" id="batHeaderText">--%</span>
@@ -1307,6 +1531,77 @@
                 <span class="dot" id="camBtnDot" style="background:#38bdf8;"></span>
                 <span>Camera Feed</span>
             </button>
+        </div>
+    </div>
+
+    <!-- Floating Seated Neck Face-Tracking Demo Pop-up -->
+    <div class="demo-popup glass" id="faceDemoPopup" role="dialog" aria-label="Seated Neck Face-Tracking Demo">
+        <div class="rc-header" id="faceDemoDragHandle">
+            <div class="cam-title-group">
+                <span class="dot" id="faceDemoLiveDot"></span>
+                <span class="cam-title">Seated Neck Face-Track Demo</span>
+                <span class="badge mono" id="faceDemoPhaseBadge">IDLE</span>
+            </div>
+            <div class="cam-actions">
+                <button class="rc-estop-btn" id="faceDemoQuickStopBtn" style="display:none;">STOP NECK</button>
+                <button class="close-btn" id="faceDemoCloseBtn" title="Close Demo (Esc)">×</button>
+            </div>
+        </div>
+
+        <div class="demo-preview-box">
+            <img id="faceDemoStreamImg" alt="Face Detection Camera Preview">
+            <div class="cam-overlay-msg" id="faceDemoOverlay">
+                <div class="loader" style="width:28px;height:28px;border-width:2px;"></div>
+                <span id="faceDemoOverlayText">Connecting to H2 head camera...</span>
+            </div>
+        </div>
+
+        <div class="demo-body">
+            <div class="demo-stats-grid">
+                <div class="demo-stat-tile">
+                    <span class="demo-stat-lbl">Dev Mode</span>
+                    <span class="demo-stat-val mono" id="faceDemoDevState">Checking...</span>
+                </div>
+                <div class="demo-stat-tile">
+                    <span class="demo-stat-lbl">Neck (29 · 30)</span>
+                    <span class="demo-stat-val mono" id="faceDemoAngles">P -- · Y --</span>
+                </div>
+                <div class="demo-stat-tile">
+                    <span class="demo-stat-lbl">Face Detector</span>
+                    <span class="demo-stat-val mono" id="faceDemoFaces">0 faces</span>
+                </div>
+            </div>
+
+            <div class="demo-actions-row">
+                <button class="demo-primary-btn" id="faceDemoStartBtn">Start Neck Face Tracking</button>
+                <button class="demo-stop-btn" id="faceDemoStopBtn" style="display:none;">Stop Demo (Soft Release)</button>
+                <button class="cam-mini-btn" id="faceDemoCenterBtn" style="display:none;" title="Return neck smoothly to neutral look-ahead">Center Neck</button>
+                <button class="cam-mini-btn" id="faceDemoEnterDevBtn" style="display:none;" title="Release motion control to enter Development Mode">Enter Dev Mode</button>
+            </div>
+
+            <div class="demo-tune-row">
+                <label>
+                    <span>Speed</span>
+                    <input type="range" id="faceDemoSpeedSlider" min="30" max="150" value="100" style="width:86px;">
+                    <span class="mono" id="faceDemoSpeedVal">1.0×</span>
+                </label>
+                <label>
+                    <input type="checkbox" id="faceDemoReturnCenter" checked>
+                    <span>Auto-center</span>
+                </label>
+                <label>
+                    <input type="checkbox" id="faceDemoInvertYaw">
+                    <span>Inv Yaw</span>
+                </label>
+                <label>
+                    <input type="checkbox" id="faceDemoInvertPitch">
+                    <span>Inv Pitch</span>
+                </label>
+            </div>
+
+            <div class="rc-status-bar mono" style="border-radius:7px;border:1px solid rgba(148,163,184,0.14);">
+                <span id="faceDemoMsg">Seated demo powers ONLY neck motors 29–30 (legs, waist &amp; arms stay passive).</span>
+            </div>
         </div>
     </div>
 
@@ -1407,6 +1702,12 @@
                         <button class="rc-cmd-btn danger" data-cmd="damping_protect" style="width:100%;">
                             <span class="rc-cmd-lbl">① Damping Protection (Long-Press 5s)</span>
                             <span class="rc-cmd-combo mono"><span>L2 + B (Hold 5s · Note II)</span><span class="rc-tag-long">▲ 5s</span></span>
+                        </button>
+                    </div>
+                    <div style="margin-top:6px;">
+                        <button class="rc-cmd-btn warn" id="rcDevModeBtn" style="width:100%;" title="Calls MotionSwitcherClient.ReleaseMode() to release built-in motion control for low-level SDK development">
+                            <span class="rc-cmd-lbl" id="rcDevModeLbl">Enter Development Mode</span>
+                            <span class="rc-cmd-combo mono"><span>MotionSwitcher.ReleaseMode() · Low-Level SDK</span><span class="rc-tag-short" id="rcDevModeTag">★ Confirm</span></span>
                         </button>
                     </div>
                 </div>
@@ -2455,6 +2756,9 @@
                 ? `${mm.fsm_name} (${mm.fsm_id})`
                 : (mm.name || '--');
             document.getElementById('modeText').textContent = modeStr;
+            if (typeof updateDevModeUI === 'function') {
+                updateDevModeUI(mm);
+            }
 
             // BMS
             const bms = st.bms;
@@ -2517,6 +2821,9 @@
             // Remote Control & BrainCo Hands live telemetry
             if (typeof updateRemoteAndHandsUI === 'function') {
                 updateRemoteAndHandsUI(st);
+            }
+            if (typeof updateFaceDemoUI === 'function') {
+                updateFaceDemoUI(st.face_track_demo, st.motion_mode);
             }
         }
 
@@ -3121,6 +3428,176 @@
             } catch (_) {}
         });
 
+        // --- Development Mode (MotionSwitcherClient.ReleaseMode) ---
+        const devModeHeaderBtn = document.getElementById('devModeHeaderBtn');
+        const devModeHeaderDot = document.getElementById('devModeHeaderDot');
+        const devModeHeaderLabel = document.getElementById('devModeHeaderLabel');
+        const rcDevModeBtn = document.getElementById('rcDevModeBtn');
+        const rcDevModeLbl = document.getElementById('rcDevModeLbl');
+        const rcDevModeTag = document.getElementById('rcDevModeTag');
+        let devModeArmed = false;
+        let devModeArmTimer = null;
+        let devModeBusy = false;
+        let devModeErrMsg = null;
+        let currentIsDevMode = false;
+
+        function resetDevModeArm() {
+            devModeArmed = false;
+            if (devModeArmTimer) {
+                clearTimeout(devModeArmTimer);
+                devModeArmTimer = null;
+            }
+            if (devModeHeaderBtn) devModeHeaderBtn.classList.remove('armed');
+            if (rcDevModeBtn) rcDevModeBtn.classList.remove('armed');
+            renderDevModeButtons();
+        }
+
+        function renderDevModeButtons() {
+            if (!devModeHeaderBtn) return;
+            if (devModeBusy) {
+                devModeHeaderBtn.disabled = true;
+                devModeHeaderBtn.classList.remove('active', 'armed');
+                devModeHeaderDot.className = 'dot warn';
+                devModeHeaderLabel.textContent = 'Entering Dev...';
+                if (rcDevModeBtn) {
+                    rcDevModeBtn.disabled = true;
+                    rcDevModeLbl.textContent = 'Entering Development Mode...';
+                    rcDevModeTag.textContent = 'Working...';
+                }
+                return;
+            }
+
+            if (devModeErrMsg) {
+                devModeHeaderBtn.disabled = false;
+                devModeHeaderBtn.classList.remove('active');
+                devModeHeaderBtn.classList.add('armed');
+                devModeHeaderDot.className = 'dot';
+                devModeHeaderLabel.textContent = devModeErrMsg;
+                if (rcDevModeBtn) {
+                    rcDevModeBtn.disabled = false;
+                    rcDevModeLbl.textContent = devModeErrMsg;
+                    rcDevModeTag.textContent = 'Retry';
+                }
+                return;
+            }
+
+            if (currentIsDevMode) {
+                devModeHeaderBtn.disabled = true;
+                devModeHeaderBtn.classList.add('active');
+                devModeHeaderBtn.classList.remove('armed');
+                devModeHeaderDot.className = 'dot ok';
+                devModeHeaderLabel.textContent = 'In Dev Mode';
+                if (rcDevModeBtn) {
+                    rcDevModeBtn.disabled = true;
+                    rcDevModeBtn.classList.remove('armed');
+                    rcDevModeLbl.textContent = 'Development Mode Active';
+                    rcDevModeTag.textContent = '✓ Released';
+                }
+                return;
+            }
+
+            devModeHeaderBtn.disabled = false;
+            devModeHeaderBtn.classList.remove('active');
+            if (rcDevModeBtn) rcDevModeBtn.disabled = false;
+
+            if (devModeArmed) {
+                devModeHeaderBtn.classList.add('armed');
+                devModeHeaderDot.className = 'dot';
+                devModeHeaderLabel.textContent = 'Confirm Dev Mode?';
+                if (rcDevModeBtn) {
+                    rcDevModeBtn.classList.add('armed');
+                    rcDevModeLbl.textContent = 'Click Again to Enter Development Mode';
+                    rcDevModeTag.textContent = 'Confirm (3s)';
+                }
+            } else {
+                devModeHeaderBtn.classList.remove('armed');
+                devModeHeaderDot.className = 'dot warn';
+                devModeHeaderLabel.textContent = 'Dev Mode';
+                if (rcDevModeBtn) {
+                    rcDevModeBtn.classList.remove('armed');
+                    rcDevModeLbl.textContent = 'Enter Development Mode';
+                    rcDevModeTag.textContent = '★ Confirm';
+                }
+            }
+        }
+
+        function updateDevModeUI(mm) {
+            const isDev = Boolean(
+                mm && (mm.is_dev_mode === true || (mm.name && mm.name.indexOf('Developer') !== -1))
+            );
+            currentIsDevMode = isDev;
+            const modePill = document.getElementById('modePill');
+            if (modePill) {
+                modePill.className = isDev ? 'pill ok' : 'pill';
+            }
+            if (isDev && devModeArmed) {
+                resetDevModeArm();
+            } else {
+                renderDevModeButtons();
+            }
+        }
+
+        function flashDevModeError(shortText) {
+            devModeErrMsg = shortText || 'Dev Mode Err';
+            renderDevModeButtons();
+            setTimeout(() => {
+                devModeErrMsg = null;
+                renderDevModeButtons();
+            }, 2500);
+        }
+
+        async function handleDevModeClick() {
+            if (devModeBusy || currentIsDevMode) return;
+            devModeErrMsg = null;
+            if (!devModeArmed) {
+                devModeArmed = true;
+                renderDevModeButtons();
+                if (rcStatusText) {
+                    rcStatusText.textContent = 'Confirm: Click Development Mode again within 3s to release motion control!';
+                }
+                if (devModeArmTimer) clearTimeout(devModeArmTimer);
+                devModeArmTimer = setTimeout(() => {
+                    resetDevModeArm();
+                }, 3000);
+                return;
+            }
+
+            resetDevModeArm();
+            devModeBusy = true;
+            renderDevModeButtons();
+            if (rcStatusText) {
+                rcStatusText.textContent = 'Releasing motion control (MotionSwitcher.ReleaseMode)...';
+            }
+            try {
+                const res = await fetch('/api/mode/dev', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                }).then(r => r.json());
+
+                if (res && res.ok) {
+                    if (res.motion_mode) {
+                        updateDevModeUI(res.motion_mode);
+                    }
+                    if (rcStatusText) {
+                        rcStatusText.textContent = res.message || 'Entered Development Mode.';
+                    }
+                } else {
+                    const errMsg = (res && res.error) ? res.error : 'Failed to enter Development Mode';
+                    if (rcStatusText) rcStatusText.textContent = `Error: ${errMsg}`;
+                    flashDevModeError('Dev Mode Err');
+                }
+            } catch (err) {
+                if (rcStatusText) rcStatusText.textContent = `Request failed: ${err.message}`;
+                flashDevModeError('Request Err');
+            } finally {
+                devModeBusy = false;
+                renderDevModeButtons();
+            }
+        }
+
+        if (devModeHeaderBtn) devModeHeaderBtn.addEventListener('click', handleDevModeClick);
+        if (rcDevModeBtn) rcDevModeBtn.addEventListener('click', handleDevModeClick);
+
         // --- Virtual Dual Joysticks ---
         const stickState = { lx: 0, ly: 0, rx: 0, ry: 0 };
         let stickStreamTimer = null;
@@ -3490,7 +3967,229 @@
             }
         }
 
-        // Keyboard shortcuts: C toggles camera popup, R toggles remote popup, Escape closes open popups
+        // --- Seated Neck Face-Tracking Demo Pop-up ---
+        const faceDemoPopup = document.getElementById('faceDemoPopup');
+        const faceDemoToggleBtn = document.getElementById('faceDemoToggleBtn');
+        const faceDemoBtnDot = document.getElementById('faceDemoBtnDot');
+        const faceDemoBtnLabel = document.getElementById('faceDemoBtnLabel');
+        const faceDemoLiveDot = document.getElementById('faceDemoLiveDot');
+        const faceDemoPhaseBadge = document.getElementById('faceDemoPhaseBadge');
+        const faceDemoStreamImg = document.getElementById('faceDemoStreamImg');
+        const faceDemoOverlay = document.getElementById('faceDemoOverlay');
+        const faceDemoOverlayText = document.getElementById('faceDemoOverlayText');
+        const faceDemoDevState = document.getElementById('faceDemoDevState');
+        const faceDemoAngles = document.getElementById('faceDemoAngles');
+        const faceDemoFaces = document.getElementById('faceDemoFaces');
+        const faceDemoStartBtn = document.getElementById('faceDemoStartBtn');
+        const faceDemoStopBtn = document.getElementById('faceDemoStopBtn');
+        const faceDemoQuickStopBtn = document.getElementById('faceDemoQuickStopBtn');
+        const faceDemoCenterBtn = document.getElementById('faceDemoCenterBtn');
+        const faceDemoEnterDevBtn = document.getElementById('faceDemoEnterDevBtn');
+        const faceDemoSpeedSlider = document.getElementById('faceDemoSpeedSlider');
+        const faceDemoSpeedVal = document.getElementById('faceDemoSpeedVal');
+        const faceDemoReturnCenter = document.getElementById('faceDemoReturnCenter');
+        const faceDemoInvertYaw = document.getElementById('faceDemoInvertYaw');
+        const faceDemoInvertPitch = document.getElementById('faceDemoInvertPitch');
+        const faceDemoMsg = document.getElementById('faceDemoMsg');
+        let faceDemoOpen = false;
+        let faceDemoStreamActive = false;
+
+        faceDemoPopup.addEventListener('pointerdown', () => raisePopup(faceDemoPopup));
+
+        function startFaceDemoPreviewStream() {
+            if (faceDemoStreamActive) return;
+            faceDemoStreamActive = true;
+            faceDemoOverlay.classList.remove('hidden');
+            faceDemoOverlayText.textContent = 'Starting face-detection stream...';
+            faceDemoStreamImg.src = `/api/demo/face_track/stream?fps=12&t=${Date.now()}`;
+        }
+
+        function stopFaceDemoPreviewStream() {
+            faceDemoStreamActive = false;
+            faceDemoStreamImg.removeAttribute('src');
+        }
+
+        faceDemoStreamImg.addEventListener('load', () => {
+            faceDemoOverlay.classList.add('hidden');
+        });
+        faceDemoStreamImg.addEventListener('error', () => {
+            if (faceDemoOpen) {
+                faceDemoOverlay.classList.remove('hidden');
+                faceDemoOverlayText.textContent = 'Camera stream unavailable — check H2 videohub.';
+            }
+        });
+
+        function openFaceDemoPopup() {
+            faceDemoOpen = true;
+            faceDemoPopup.classList.add('visible');
+            raisePopup(faceDemoPopup);
+            startFaceDemoPreviewStream();
+            fetch('/api/demo/face_track/status')
+                .then(r => r.json())
+                .then(d => updateFaceDemoUI(d, latestPayload && latestPayload.status ? latestPayload.status.motion_mode : null))
+                .catch(() => {});
+        }
+
+        function closeFaceDemoPopup() {
+            faceDemoOpen = false;
+            faceDemoPopup.classList.remove('visible');
+            stopFaceDemoPreviewStream();
+        }
+
+        faceDemoToggleBtn.addEventListener('click', () => {
+            if (faceDemoOpen) closeFaceDemoPopup();
+            else openFaceDemoPopup();
+        });
+        document.getElementById('faceDemoCloseBtn').addEventListener('click', closeFaceDemoPopup);
+
+        // Dragging support for Face-Track Demo popup
+        (function setupFaceDemoDrag() {
+            const handle = document.getElementById('faceDemoDragHandle');
+            let dragging = false, startX = 0, startY = 0, origLeft = 0, origTop = 0;
+            handle.addEventListener('pointerdown', (e) => {
+                if (e.target.closest('button')) return;
+                dragging = true;
+                raisePopup(faceDemoPopup);
+                const rect = faceDemoPopup.getBoundingClientRect();
+                faceDemoPopup.style.left = rect.left + 'px';
+                faceDemoPopup.style.top = rect.top + 'px';
+                faceDemoPopup.style.transform = 'none';
+                startX = e.clientX; startY = e.clientY;
+                origLeft = rect.left; origTop = rect.top;
+                handle.setPointerCapture(e.pointerId);
+            });
+            handle.addEventListener('pointermove', (e) => {
+                if (!dragging) return;
+                faceDemoPopup.style.left = Math.max(8, Math.min(window.innerWidth - 140, origLeft + (e.clientX - startX))) + 'px';
+                faceDemoPopup.style.top = Math.max(8, Math.min(window.innerHeight - 60, origTop + (e.clientY - startY))) + 'px';
+            });
+            handle.addEventListener('pointerup', () => { dragging = false; });
+            handle.addEventListener('pointercancel', () => { dragging = false; });
+        })();
+
+        function updateFaceDemoUI(demo, mm) {
+            if (!demo) return;
+            const devReady = Boolean(
+                demo.dev_mode_ready || (mm && (mm.is_dev_mode === true || (mm.name && mm.name.indexOf('Developer') !== -1)))
+            );
+            const running = Boolean(demo.running);
+
+            faceDemoToggleBtn.classList.toggle('running', running);
+            faceDemoBtnLabel.textContent = running ? `Tracking (${demo.phase})` : 'Face Track Demo';
+            faceDemoBtnDot.className = running ? 'dot ok' : 'dot';
+            faceDemoBtnDot.style.background = running ? '' : '#34d399';
+
+            faceDemoLiveDot.className = running ? 'dot ok' : (devReady ? 'dot warn' : 'dot');
+            faceDemoPhaseBadge.textContent = (demo.phase || 'idle').toUpperCase();
+
+            faceDemoDevState.textContent = devReady ? 'Ready (Dev)' : 'Not in Dev Mode';
+            faceDemoDevState.style.color = devReady ? '#6ee7b7' : '#fcd34d';
+
+            const pVal = running ? demo.target_pitch_deg : demo.actual_pitch_deg;
+            const yVal = running ? demo.target_yaw_deg : demo.actual_yaw_deg;
+            const pStr = (pVal !== null && pVal !== undefined) ? `${pVal >= 0 ? '+' : ''}${pVal.toFixed(1)}°` : '--';
+            const yStr = (yVal !== null && yVal !== undefined) ? `${yVal >= 0 ? '+' : ''}${yVal.toFixed(1)}°` : '--';
+            faceDemoAngles.textContent = `P ${pStr} · Y ${yStr}`;
+
+            const fc = demo.faces_count || 0;
+            const fpsStr = demo.detector_fps ? ` · ${demo.detector_fps.toFixed(0)} FPS` : '';
+            faceDemoFaces.textContent = `${fc} face${fc === 1 ? '' : 's'}${fpsStr}`;
+            faceDemoFaces.style.color = fc > 0 ? '#6ee7b7' : '#cbd5e1';
+
+            faceDemoStartBtn.style.display = running ? 'none' : 'inline-block';
+            faceDemoStartBtn.disabled = !devReady;
+            faceDemoStartBtn.title = devReady
+                ? 'Power neck motors 29 & 30 and follow detected faces'
+                : 'Enable Development Mode first before starting neck demo';
+            faceDemoStopBtn.style.display = running ? 'inline-block' : 'none';
+            faceDemoQuickStopBtn.style.display = running ? 'inline-block' : 'none';
+            faceDemoCenterBtn.style.display = running ? 'inline-block' : 'none';
+            faceDemoEnterDevBtn.style.display = (!running && !devReady) ? 'inline-block' : 'none';
+
+            if (demo.error) {
+                faceDemoMsg.textContent = `Notice: ${demo.error}`;
+                faceDemoMsg.style.color = '#fca5a5';
+            }
+        }
+
+        async function sendFaceDemoConfig() {
+            const payload = {
+                speed_scale: parseFloat(faceDemoSpeedSlider.value || '100') / 100.0,
+                return_to_center: faceDemoReturnCenter.checked,
+                invert_yaw: faceDemoInvertYaw.checked,
+                invert_pitch: faceDemoInvertPitch.checked,
+            };
+            try {
+                await fetch('/api/demo/face_track/config', {
+                    method: 'POST',
+                    headers: { 'Content-Type': 'application/json' },
+                    body: JSON.stringify(payload),
+                });
+            } catch (_) {}
+        }
+
+        faceDemoSpeedSlider.addEventListener('input', () => {
+            faceDemoSpeedVal.textContent = `${(parseFloat(faceDemoSpeedSlider.value) / 100).toFixed(1)}×`;
+        });
+        faceDemoSpeedSlider.addEventListener('change', sendFaceDemoConfig);
+        faceDemoReturnCenter.addEventListener('change', sendFaceDemoConfig);
+        faceDemoInvertYaw.addEventListener('change', sendFaceDemoConfig);
+        faceDemoInvertPitch.addEventListener('change', sendFaceDemoConfig);
+
+        faceDemoStartBtn.addEventListener('click', async () => {
+            faceDemoMsg.style.color = '#cbd5e1';
+            faceDemoMsg.textContent = 'Starting seated neck face-tracking demo...';
+            try {
+                const res = await fetch('/api/demo/face_track/start', { method: 'POST' }).then(r => r.json());
+                if (res && res.ok) {
+                    faceDemoMsg.style.color = '#6ee7b7';
+                    faceDemoMsg.textContent = res.message || 'Face tracking active (neck motors 29–30 powered).';
+                    if (res.demo) updateFaceDemoUI(res.demo, null);
+                } else {
+                    faceDemoMsg.style.color = '#fca5a5';
+                    faceDemoMsg.textContent = `Error: ${(res && res.error) || 'Could not start demo'}`;
+                }
+            } catch (err) {
+                faceDemoMsg.style.color = '#fca5a5';
+                faceDemoMsg.textContent = `Request failed: ${err.message}`;
+            }
+        });
+
+        async function stopFaceDemo() {
+            faceDemoMsg.style.color = '#fcd34d';
+            faceDemoMsg.textContent = 'Stopping demo (soft-releasing neck motors)...';
+            try {
+                const res = await fetch('/api/demo/face_track/stop', { method: 'POST' }).then(r => r.json());
+                faceDemoMsg.style.color = '#cbd5e1';
+                faceDemoMsg.textContent = (res && res.message) || 'Demo stopped.';
+                if (res && res.demo) updateFaceDemoUI(res.demo, null);
+            } catch (err) {
+                faceDemoMsg.style.color = '#fca5a5';
+                faceDemoMsg.textContent = `Stop error: ${err.message}`;
+            }
+        }
+        faceDemoStopBtn.addEventListener('click', stopFaceDemo);
+        faceDemoQuickStopBtn.addEventListener('click', stopFaceDemo);
+
+        faceDemoCenterBtn.addEventListener('click', async () => {
+            try {
+                const res = await fetch('/api/demo/face_track/center', { method: 'POST' }).then(r => r.json());
+                faceDemoMsg.style.color = '#7dd3fc';
+                faceDemoMsg.textContent = (res && res.message) || 'Centering neck...';
+            } catch (_) {}
+        });
+
+        faceDemoEnterDevBtn.addEventListener('click', () => {
+            if (typeof handleDevModeClick === 'function') {
+                handleDevModeClick();
+                faceDemoMsg.style.color = '#fcd34d';
+                faceDemoMsg.textContent = devModeArmed
+                    ? 'Click "Enter Dev Mode" (or header Dev Mode button) again within 3s to confirm!'
+                    : 'Entering Development Mode...';
+            }
+        });
+
+        // Keyboard shortcuts: C camera, R remote, D face-track demo, Escape closes open popups
         window.addEventListener('keydown', (e) => {
             if (e.target && ['INPUT', 'SELECT', 'TEXTAREA'].includes(e.target.tagName)) return;
             if (e.key === 'c' || e.key === 'C') {
@@ -3499,7 +4198,11 @@
             } else if (e.key === 'r' || e.key === 'R') {
                 if (remoteOpen) closeRemotePopup();
                 else openRemotePopup();
+            } else if (e.key === 'd' || e.key === 'D') {
+                if (faceDemoOpen) closeFaceDemoPopup();
+                else openFaceDemoPopup();
             } else if (e.key === 'Escape') {
+                if (faceDemoOpen) closeFaceDemoPopup();
                 if (remoteOpen) closeRemotePopup();
                 if (cameraOpen) closeCameraPopup();
             }
